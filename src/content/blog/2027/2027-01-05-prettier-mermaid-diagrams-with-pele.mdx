@@ -1,0 +1,133 @@
+---
+title: "Prettier Mermaid diagrams with Pele, and a smaller renderer"
+description: "I kept Mermaid as my diagram syntax and swapped the blog's client-side renderer to Pele for cleaner defaults, CSS variable theming, zero runtime dependencies, and a 69% smaller gzipped bundle."
+date: 2027-01-05
+slug: "prettier-mermaid-diagrams-with-pele"
+tags: ["mermaid", "pele", "astro", "diagrams", "javascript", "performance"]
+hidden: true
+social_post: |
+  Swapped Mermaid 10.6.1 for Pele on my blog. Same Mermaid source in Markdown, much cleaner diagrams, zero runtime package dependencies, and the browser bundle dropped from 885 KB to 277 KB gzipped.
+---
+
+import Image from "@components/Image.astro";
+
+I was writing my [database branching post](/my-neon-experience-for-hobby-projects/) and dropped in a Mermaid flowchart to explain how parallel agents could each get their own Postgres branch. The diagram worked, and the idea was clear enough, but the output looked meh.
+
+That sent me back to a library I saw and had emailed myself a few days earlier after browsing [its examples gallery](https://pele.run/examples): [Pele](https://pele.run/).
+
+Pele renders Mermaid syntax with its own layout engine and visual defaults. I swapped it in for Mermaid on this blog without changing how I write posts. Mermaid stays the authoring format in Markdown, and every diagram I already had parsed cleanly on the first pass. The diagrams got a lot sexier, the browser bundle got much smaller, and Pele 1.13.0 ships with zero runtime package dependencies. That last part is lovely.
+
+## Same Mermaid source, very different output
+
+Here is the exact Mermaid block from the database branching post:
+
+````markdown
+```mermaid
+flowchart TD
+    Main[Main database]
+    Main -->|Copy-on-write branch| A
+    Main -->|Copy-on-write branch| B
+
+    subgraph A[Agent A · Add subscriptions]
+        CodeA[Code branch + preview]
+        DBA[(Database branch A)]
+        CodeA --- DBA
+        DBA --> ChangeA[Try a new billing schema]
+    end
+
+    subgraph B[Agent B · Improve search]
+        CodeB[Code branch + preview]
+        DBB[(Database branch B)]
+        CodeB --- DBB
+        DBB --> ChangeB[Test a different index]
+    end
+```
+````
+
+Because this site now loads Pele instead of Mermaid, I cannot render both engines live side by side here. Below is a screenshot of that exact flowchart rendered with Mermaid 10.6.1's default theme:
+
+<Image
+  src="/images/blog/2027/neon-branching-mermaid-default.webp"
+  alt="The Neon database branching flowchart rendered with Mermaid 10.6.1 default theme, showing yellow subgraph boxes, purple rectangular nodes, and gray label backgrounds on the arrows"
+  width={1220}
+  height={862}
+  class="border border-slate-300 dark:border-slate-600"
+  caption="Same source rendered with Mermaid 10.6.1 default styling."
+  captionAlign="left"
+/>
+
+And here is the exact same Mermaid block rendered live on this page by Pele 1.13.0:
+
+```mermaid
+%% border
+flowchart TD
+    Main[Main database]
+    Main -->|Copy-on-write branch| A
+    Main -->|Copy-on-write branch| B
+
+    subgraph A[Agent A · Add subscriptions]
+        CodeA[Code branch + preview]
+        DBA[(Database branch A)]
+        CodeA --- DBA
+        DBA --> ChangeA[Try a new billing schema]
+    end
+
+    subgraph B[Agent B · Improve search]
+        CodeB[Code branch + preview]
+        DBB[(Database branch B)]
+        CodeB --- DBB
+        DBB --> ChangeB[Test a different index]
+    end
+```
+
+You can theme and style Mermaid diagrams, and I tried that on the blog before, but they still needed extra massaging to look decent. Pele gets the spacing, typography, rounded containers, and arrow routing right out of the box, in a smaller bundle too. It looks like it belongs on the page instead of being pasted in from a separate tool, and toggling light and dark mode updates the colors through CSS variables without needing a re-render.
+
+## Responsive layouts without extra hacks
+
+Pele also measures the container it mounts into and adjusts the layout as space gets tighter. Wide diagrams get zoom controls when they shrink, and pie charts move their legend underneath on narrow screens instead of squishing the chart.
+
+Here is the "My Work Day" pie chart from my earlier [client-side Mermaid rendering post](/smart-client-side-rendered-mermaid-charts-on-astro-blogs/), rendered live in a 320px container so you can see the narrow layout even on desktop:
+
+```mermaid
+%% width=320 center border
+pie title My Work Day
+  "Meetings": 60
+  "Slack": 10
+  "Coding": 10
+  "Debugging": 5
+  "Coffee": 5
+```
+
+With Mermaid, I used to pass custom `scale` and `scalePos` comments to fight the giant blank margins around pie charts. Pele packs the title, slices, and legend tightly on its own.
+
+## A much smaller renderer
+
+When I first wrote about [client-side Mermaid rendering on Astro](/smart-client-side-rendered-mermaid-charts-on-astro-blogs/), I noted that Mermaid was hefty and worked around it by loading the script only on pages that contain a diagram. I kept that on-demand loader, so posts without diagrams still download nothing.
+
+During the migration on November 16, 2026, I measured the complete browser bundles for both renderers (all chart types included, no extra theme package needed), using local gzip compression and decimal units:
+
+| Renderer       | Raw     | Gzip   | Runtime deps |
+| -------------- | ------- | ------ | ------------ |
+| Mermaid 10.6.1 | 2.94 MB | 885 KB | 20           |
+| Pele 1.13.0    | 734 KB  | 277 KB | 0            |
+
+In exact bytes, Mermaid 10.6.1 was 2,935,756 bytes raw (884,505 gzipped) and Pele 1.13.0 was 733,670 bytes raw (277,024 gzipped). That is about 75% smaller raw and 69% smaller gzipped.
+
+A few caveats so the table stays honest:
+
+- "Runtime deps" counts direct runtime dependencies declared in each npm package. Both measured browser bundles are self-contained, so Mermaid was not firing 20 extra browser requests. Pele still has dev and build dependencies in its repo, too.
+- This measures bundle size against the pinned Mermaid 10.6.1 build my blog used. It leaves out render speed and newer Mermaid releases. Real CDN transfer compression can also differ slightly from local gzip.
+
+Even with those caveats, dropping roughly 600 KB of gzipped JavaScript on every diagram-heavy page is a nice bonus on top of better visuals.
+
+## What took care during the migration
+
+Swapping the script tag was easy, while keeping old posts intact took a few deliberate choices in `public/js/mermaid.js` and `src/styles/diagrams.css`:
+
+- Existing fenced `mermaid` blocks and my first-line comment options (`width`, `height`, `align`, `center`, and `border`) still work as before.
+- Mermaid compatibility does not mean identical output. Pele ignores Mermaid themes and most `themeVariables`, reading CSS variables like `--pele-surface`, `--pele-border`, and `--pele-accent` from `src/styles/diagrams.css` instead.
+- Arbitrary HTML labels, JavaScript `click` callbacks, and external Mermaid plugins like ZenUML are unsupported in Pele. Basic line breaks, bold, and italic text in labels still work. Custom icons require an icon resolver and math labels require a typesetter, neither of which I configured here. Check [Pele's compatibility reference](https://pele.run/compatibility) before leaning on an unusual Mermaid feature.
+- My old pie `scale` and `scalePos` comments were workarounds for Mermaid's extra whitespace. Applying them to Pele's tighter layout would cut off actual chart content, so the script leaves those comments in source, fits the full pie, and adds a short compatibility note underneath.
+- If the CDN script fails to load or a diagram fails to parse, the page keeps the original Mermaid code block and copy button with a short error note rather than leaving an empty SVG. Because Astro swaps pages client-side, mounted Pele instances also get destroyed on `astro:before-swap` so navigating back and forth avoids duplicate renders and leftover observers.
+
+I still write plain Mermaid blocks inside Markdown files, and I can paste them into any other tool that speaks Mermaid. Swapping the renderer underneath cleaned up every existing diagram on the blog and shaved hundreds of kilobytes off the pages that use them.
