@@ -1,0 +1,118 @@
+---
+title: "pako ile Büyük Web Uygulaması State'ini URL'de Saklamak"
+description: "Mermaid Live Editor'ın diyagramları paylaşılabilir yapma yönteminden keşfettiğim pako sıkıştırması ile karmaşık uygulama state'lerini URL'de nasıl saklayıp paylaşabilirsiniz?"
+date: 2025-12-23
+slug: "pako-ile-buyuk-web-uygulamasi-stateini-urlde-saklamak"
+tags: ["javascript", "web-geliştirme", "state-management", "sıkıştırma"]
+lang: "tr"
+---
+
+Birkaç hafta önce ortalıkta baya dolaşan bir blog yazısı vardı: [Your URL is your state](https://alfy.blog/2025/10/31/your-url-is-your-state.html). URL tabanlı state yönetimi konusunu yeniden gündeme taşıdı ve ben açıkçası yazıya bayıldım. Ana fikri hem basit hem de güçlü: uygulama state'i URL'de tutulmalı, çünkü bu sayede paylaşılabiliyor, yer imlerine eklenebiliyor ve tarayıcının geri tuşu gerçekten düzgün çalışıyor.
+
+Bu yazıyı ekibimle paylaştım, oturup baya üzerine konuştuk. Bir arkadaşımın söylediği şey aklımda kaldı: "Arama yaptığım bir sitede arama sorgusunun URL'de tutulmadığını görünce resmen tüylerim diken diken oluyor." 💯
+
+Yani haklı da! Arama sorgusunu URL'de saklayıp geri yüklemek ne kadar zor olabilir ki? Bunun tartışılacak bir tarafı bile yok. URL'de tutmadığınızda sayfayı yeniliyorum ve her şey uçup gidiyor. Tekrar yazmak zorunda kalıyorum. Sayfa paylaşılamıyor, yer imine eklenemiyor, başka bir yerden referans verilemiyor. Web'in ilk günlerinden beri var olan en temel özelliğini bozmuş oluyorsunuz.
+
+Benim de bu sohbete eklemek istediğim bir detay var: peki state büyüdüğünde ne olacak?
+
+## Query string'ler yetmediğinde
+
+URL'de state tutmak genelde query string'lerle başlıyor:
+
+```
+https://example.com/search?q=javascript&sort=date&page=2
+```
+
+Basit anahtar-değer (key-value) çiftleri için bu gayet yeterli. Uygulama state'iniz özünde şöyle bir şey oluyor:
+
+```javascript
+{
+  q: "javascript",
+  sort: "date",
+  page: 2
+}
+```
+
+Query string'ler ve JSON nesneleri aslında aynı şeyin farklı formatları. Biri URL-encoded metin, diğeri yapısal veri. URL için bir türlü, uygulamanız için başka türlü serialize ediyorsunuz.
+
+React state'ini ya da herhangi bir reaktif frontend framework'ünü düşünün. Herhangi bir anda uygulama state'iniz, temelde JSON nesnesi olarak ifade edilebilen bir key-value deposu. Redux, Zustand, Vue'nun reaktif verisi ya da `useState` hook'ları fark etmez, hepsi günün sonunda serialize edilebilir veriye indirgeniyor.
+
+Peki state büyüyünce ne oluyor? Karmaşık filtreler, çoklu seçimler, iç içe konfigürasyon nesneleri, editör içeriği, canvas pozisyonları, diyagram tanımları işin içine girince?
+
+Tam bu noktada pako devreye giriyor.
+
+## pako'yu Mermaid Live Editor sayesinde keşfettim
+
+pako'yu [Mermaid Live Editor](https://mermaid.live/) üzerinden keşfettim. Karmaşık diyagramlar çizip bunları tek bir URL ile anında paylaşabilmeleri çok hoşuma gitmişti. Tüm diyagram tanımlarını URL uzunluk limitlerine takılmadan nasıl sakladıklarını baya merak ettim.
+
+Biraz kurcalayıp tersine mühendislik yapınca altından pako çıktı. Kendisi zlib sıkıştırma ve açma algoritmasının JavaScript implementasyonu. Hızlı, küçük (minify edilmiş hali 45KB), sade bir API'si var ve metin sıkıştırmada şaşırtıcı derecede iyi.
+
+Metin iyi sıkışır, JSON da öyle. Uygulama state'iniz söz konusu olduğunda pako boyutu genelde yarı yarıya indirebiliyor.
+
+## Pratik uygulama
+
+Diyelim ki bir veri görselleştirme aracı geliştiriyorsunuz. State yapınız şöyle görünebilir:
+
+```javascript
+const appState = {
+  dataset: "sales_2024",
+  filters: {
+    region: ["north", "south", "east"],
+    dateRange: { start: "2024-01-01", end: "2024-12-31" },
+    minValue: 1000,
+    categories: ["electronics", "furniture", "clothing"],
+  },
+  chartType: "bar",
+  groupBy: "month",
+  colorScheme: "categorical",
+  showLegend: true,
+  annotations: [{ x: "2024-06", text: "Q2 spike", color: "red" }],
+};
+```
+
+Sıkıştırma olmadan bu obje devasa bir URL'e dönüşür. pako ile ise durum şöyle oluyor:
+
+```javascript
+import pako from "pako";
+
+// Compress and encode for URL
+function encodeState(state) {
+  const json = JSON.stringify(state);
+  const compressed = pako.deflate(json);
+  const base64 = btoa(String.fromCharCode.apply(null, compressed));
+  return base64;
+}
+
+// Decode and decompress from URL
+function decodeState(encoded) {
+  const compressed = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+  const json = pako.inflate(compressed, { to: "string" });
+  return JSON.parse(json);
+}
+
+// Usage
+const encoded = encodeState(appState);
+const url = `https://example.com/viz?state=${encoded}`;
+
+// Later, restore from URL
+const params = new URLSearchParams(window.location.search);
+const state = decodeState(params.get("state"));
+```
+
+Sıkıştırılmış versiyon belirgin şekilde daha küçük çıkıyor. Farklı boyutlardaki state nesneleriyle pako'yu test ettiğimde aldığım gerçek sonuçlar şöyle:
+
+| State Türü           | Orijinal Boyut  | Sıkıştırılmış   | Oran |
+| -------------------- | --------------- | --------------- | ---- |
+| Küçük dashboard      | 4.193 karakter  | 2.460 karakter  | %41  |
+| Kurumsal dashboard   | 14.681 karakter | 7.636 karakter  | %48  |
+| Tam uygulama state'i | 22.537 karakter | 11.048 karakter | %51  |
+
+Sonuçlar oldukça tutarlı: pako, tipik JSON state nesnelerinde yaklaşık **%40-50 sıkıştırma** sağlıyor. 22KB gibi devasa bir kurumsal dashboard state'i bile 11KB'a düşüyor ve modern tarayıcıların URL limitlerinin içine rahatlıkla sığıyor.
+
+Pratikte akılda tutmanız gereken birkaç nokta var. URL uzunluk limitleri tarayıcıdan tarayıcıya değişiyor (eski tarayıcılar ve CDN'ler için güvenli eşik 2.000 karakter civarında). Modern tarayıcılar ise çok daha cömert: Chrome 32K+, Firefox 300K+, Safari ise 64K+ karakteri kaldırabiliyor. pako, modern JavaScript çalışan her ortamda sorunsuz çalışıyor ve sıkıştırma işlemi milisaniyeler sürüyor.
+
+Arama sorguları ya da basit filtreler gibi küçük state'ler için query string fazlasıyla yeterli (`?search=laptop&sort=price`). Karmaşık, iç içe geçmiş state'ler için sıkıştırılmış JSON kullanabilirsiniz (`?state=eJyNjkEKg...`). Hatta aynı URL içinde iki yaklaşımı birlikte de kullanabilirsiniz.
+
+Eğer state gerçekten çok büyür ve URL limitlerine dayanırsanız, serialize edilmiş nesneyi (sıkıştırılmış ya da düz halde) `localStorage` içine kaydedip URL'de sadece ID ile referans verebilirsiniz (`?state_id=abc123`). Bu durumda URL'ler herkese açık şekilde paylaşılabilir olmaktan çıkıp o bilgisayara özel hale gelir, dolayısıyla evrensel paylaşım avantajını kaybedersiniz. Yine de sayfa yenilendiğinde state kaybetmekten iyidir ve birden fazla kayıtlı state'i yönetmenize imkan tanır.
+
+Bir dahaki sefere bir arama arayüzü, veri görselleştirme aracı, diyagram editörü ya da state tutan herhangi bir web uygulaması geliştirirken state'i URL'e koyun. Paylaşılabilir olsun, geri tuşu düzgün çalışsın, yer imine eklenebilsin. Gerçekten zor bir şey değil.
