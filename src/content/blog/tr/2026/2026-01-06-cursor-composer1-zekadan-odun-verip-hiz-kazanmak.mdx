@@ -1,0 +1,52 @@
+---
+title: "Cursor Composer1: Zekadan Biraz Ödün Verip Hız Kazanmak (ve Neden İşe Yarıyor)"
+description: "Cursor, kendi eğittiği Composer1 kodlama modelini çıkardı. Benzer modellerden 4 kat hızlı ve şaşırtıcı derecede iş görüyor. Beni tekrar IDE'ye döndüren şey tam olarak bu oldu."
+date: 2026-01-06
+slug: "cursor-composer1-zekadan-odun-verip-hiz-kazanmak"
+tags: ["cursor", "yapay-zeka", "kodlama", "llm", "ide", "vibe-coding"]
+lang: "tr"
+social_post: |
+  Yapay zeka ile kodlamamın çoğu artık terminalde Claude Code ile geçiyor. Ama Cursor'ın yeni Composer1 modeli beni tekrar IDE'ye çekti.
+
+  Saniyede 250 token, benzerlerinden 4 kat hızlı. İnteraktif kodlamada bu hız farkı baya işe yarıyor.
+---
+
+Son dönemde yapay zeka destekli kodlamamın neredeyse tamamı terminalde [Claude Code](/her-yerden-vibe-coding-ucuz-bir-vps-ve-ssh-ile-telefondan-claude-code/) ile geçiyor. Ama [Cursor'ın 2.0 sürümü](https://cursor.com/blog/2-0) beni tekrar IDE tarafına çekmeyi başardı. Arayüz iyileştirmeleri de fena değil ama asıl sebep o değil. Beni geri getiren şey, Cursor'ın kendi eğittiği yeni modeli: Composer1.
+
+Gerçekten iyi çalışıyor. Ve resmen uçuyor.
+
+## Composer1 Nedir?
+
+Composer, Cursor'ın kendi bünyesinde geliştirdiği ilk kodlama modeli. Özellikle yazılım geliştirme işleri için eğitilmiş bir mixture-of-experts (MoE) dil modeli. Diğer modellerden en büyük farkı ise şu: model, agentic bir ortamda doğrudan gerçek geliştirici araçlarıyla (semantic search, kod düzenleme, terminal komutları ve test çalıştırıcılar) eğitilmiş.
+
+Eğitim sürecinde hızlı ve güvenilir kod değişiklikleri üretebilmesi için reinforcement learning kullanılmış. Model, karmaşık arama yapma ve unit test çalıştırma gibi davranışları eğitim sırasında kendi kendine öğrenmiş.
+
+Bu işi benim gözümde asıl ilginç kılan şey Cursor'ın veri avantajı. Geliştiricilerin gerçekten nasıl kod yazdığına ve yapay zeka modelleriyle nasıl çalıştığına dair piyasadaki en zengin veri seti ellerinde. Hangi öneriler kabul ediliyor? Nerelerde tıkanılıyor? Hangi kalıplar işe yarıyor? Claude Code kullanıcı tabanını ne kadar büyütürse büyütsün, Anthropic geliştirici davranışlarını Cursor'ın IDE içinde gözlemlediği kadar yakından göremiyor. Kodlama odaklı bir model eğitirken bu veri resmen altın değerinde.
+
+## Asıl Farkı Yaratan Şey: Hız
+
+Rakamlar baya etkileyici. Composer saniyede yaklaşık **250 token** üretiyor. Claude 4.5 Sonnet tarafında bu hız saniyede 63 token civarında. Yani arada kabaca 4 katlık bir hız farkı var.
+
+Pratikte sohbet turlarının çoğu 30 saniyenin altında bitiyor. Anında cevap alıyormuşsunuz gibi hissettiriyor. Kod üzerinde seri şekilde iterasyon yaparken bu hız farkı kısa sürede ciddi şekilde birikiyor.
+
+Hızın bu kadar fark yarattığını en son Gemini modelleri ilk çıktığında hissetmiştim. Gemini genel bilgi ve günlük yapay zeka sohbetleri için çok iyi, muhtemelen günlük kullanım için en iyi varsayılan model. Ama kodlama tarafında ve özellikle gerçek sonuç üreten agentic kodlamadaki verimli tool call konusunda baya geride kalıyor. Composer1 ise araç kullanımında gerçekten verimli ve kodlama yaklaşımında çoğunlukla isabetli. Sanki Anthropic, Claude Code için hafif ve hızlı bir sürüm çıkarmış gibi hissettiriyor. Bazen de çok karmaşık değil, gayet net bir değişiklik yaptırmanız gerekiyor. Böyle anlarda 4 kat hız gerçekten fark ettiriyor.
+
+[Cursor'ın paylaştığı benchmark'lara](https://cursor.com/blog/composer) göre Composer, benzer modellerden 4 kat daha hızlı çalışırken "frontier coding" seviyesinde sonuçlar veriyor. Modeli "Fast Frontier" (Haiku, Gemini Flash) ile "Best Frontier" (GPT-5, Claude 4.5 Sonnet) katmanlarının arasına konumlandırıyorlar.
+
+## Ödün Verilen Taraf
+
+Dürüst olalım, bu hızın bir bedeli var. Yan yana testlerde Composer, Claude 4.5 Sonnet ya da GPT-5 kadar zeki hissettirmiyor. Karmaşık akıl yürütme gerektiren işlerde veya ince detaylı arayüz üretiminde büyük frontier modeller açık ara daha iyi sonuç çıkarıyor.
+
+Ama işin şöyle bir tarafı var: hızlı iterasyon yaptığınız interaktif geliştirmede hız avantajı, çoğu zaman küçük kalite farklarından daha ağır basıyor. Üretim anında gelince yönü saniyeler içinde düzeltebiliyorsunuz. "Mükemmel" bir cevap gelsin diye 2 dakika beklemek ise kod yazarken yakaladığınız akışı bozuyor.
+
+Bir AI agent geliştirdiğimiz gerçek bir testte Composer tüm işi 3 dakikanın altında bitirdi ve 200K token harcadı. Claude aynı iş için 427K token tüketti (2,1 kat daha fazla) ve daha uzun sürdü. Composer tarafında iki küçük düzeltme turu gerekti ama toplam deneyim yine de daha hızlı bitti.
+
+## En Verimli Formül: Akıllı Planlama, Hızlı Uygulama
+
+Benim deneyimimde en iyi çalışan yaklaşım şu oldu: ağır düşünme ve [planlama aşamasında](/plan-md-gucu-kod-yazmadan-once-ai-ile-saatlerce-planlama/) Opus gibi daha akıllı modelleri kullanmak, kodlamaya geçince de Composer1'e dönmek.
+
+Mimari kararları, teknoloji tercihlerini ve fazlara bölünmüş adımları net olan sağlam bir `plan.md` elinizde olduğunda Composer1 bu planı eritmekte gerçekten başarılı. İyi planlanmış işlerde tek seferde çalışan ve gayet tatmin edici sonuçlar çıkardığı çok durum oldu.
+
+Kalıp basit: akıllı modelle derinlemesine düşün, hızlı modelle seri şekilde uygula. Düşünme işi zaten önceden bittiyse Composer1'in odadaki en zeki model olmasına gerek kalmıyor.
+
+Cursor 2.0 bunun dışında güzel arayüz yenilikleriyle de geliyor: tüm dosya değişiklikleri için birleşik bir review ekranı, test için dahili tarayıcı ve git worktree destekli paralel ajanlar. Yeni ajan odaklı arayüze alışmak biraz zaman alıyor ama oturunca çok daha derli toplu bir iş akışı sunuyor. Cursor konusunda kararsız kaldıysanız, sırf Composer1 için bile tekrar şans vermeye değer.
