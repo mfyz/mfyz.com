@@ -1,0 +1,54 @@
+---
+title: "Hot Reload'ı Umursamayı Bıraktım"
+description: "Agent odaklı geliştirme alışkanlığım hot reload'a ne kadar önem verdiğimi değiştirdi. Tarayıcıdaki her state'i korumaktansa gerçeği hızlıca görmek artık benim için daha önemli."
+date: 2026-07-07
+slug: "hot-reloadi-umursamayi-biraktim"
+tags: ["web-gelistirme", "gelistirici-deneyimi", "nextjs", "hmr", "ai-coding"]
+lang: "tr"
+social_post: >-
+  Agent odaklı geliştirme alışkanlığım hot reload'a bakışımı baya değiştirdi.
+  Tarayıcıdaki her state'i korumaktansa yaptığım değişikliğin gerçek sonucunu
+  hızlıca görmek artık benim için daha önemli.
+---
+
+Eskiden hot reload'ı şimdikinden çok daha fazla önemsiyordum.
+
+Eski çalışma döngüsünde bu gayet mantıklıydı. Büyük monitör, bir yanda editör, diğer yanda tarayıcı, yirmi saniyede bir kaydet, arayüzün değişmesini izle. O modda çalışırken hot reload, frontend geliştirici deneyiminin resmen merkezinde duruyordu.
+
+Artık varsayılan çalışma döngüm bu değil.
+
+Geliştirme işlerimin çoğu artık agent odaklı ilerliyor. Bir plan ya da sınırı belli bir istek yazıyorum, değişikliği agent'a bırakıyorum, diff'i inceliyorum, kontrolleri çalıştırıyorum ve ilgilendiğim akışı tarayıcıda yenileyip bakıyorum. Tarayıcı hala önemli tabi ama artık canlı bir tuvalden çok bir doğrulama aracı gibi.
+
+Bu durum frontend tarafındaki hassasiyetimi de değiştirdi.
+
+Bir agent'tan dahili bir admin ekranı yapmasını istediğimde genelde boşluğun 1px kayıp kaymadığını kontrol etmiyorum. Temiz, çalışan, responsive ve veriyi doğru gösteren bir arayüz istiyorum. Her ekran için beklenti "piksel piksel canlı olarak ince ayardan geçmiş arayüz" olmak zorunda değil. Çoğu zaman işlev odaklı bir gözden geçirme gayet doğru bir yaklaşım oluyor.
+
+Detayların hala çok önemli olduğu ürün ekranları elbette var. Ama birçok iç araç, prototip ve iş akışı için eskisine göre baya rahatım.
+
+Bu da hot reload'ı eskisi kadar kutsal olmaktan çıkarıyor.
+
+HMR hala harika bir özellik. [Webpack HMR dokümantasyonu](https://webpack.js.org/concepts/hot-module-replacement/) vaadini gayet net özetliyor: sayfayı tamamen yenilemeden modülleri güncelle ve uygulama state'ini koru. Karmaşık bir etkileşim üzerinde ince ayar yaparken state'in korunması gerçekten işe yarıyor. Stil, animasyon, formlar ve derin UI akışları bundan baya faydalanıyor.
+
+Ama hot reload'ın bana yalan söylemediğinden emin olmak için yenileme tuşuna bastığım an, hot reload zaten kaybetmiş oluyor.
+
+Asıl güven problemi de bu. Dan Abramov bunu 2018'de [My Wishlist for Hot Reloading](https://overreacted.io/my-wishlist-for-hot-reloading/) yazısında anlatmıştı. Çalışıp çalışmadığından emin olamadığınızda, kafa karıştırıcı şekilde bozulduğunda ya da sayfayı yenilemek daha kolay geldiğinde hot reload uğraşmaya değmekten çıkıyor.
+
+[Next.js Fast Refresh dokümantasyonu](https://nextjs.org/docs/architecture/fast-refresh) bu dengeyi açıkça gösteriyor. Çoğu düzenleme hızlıca güncellenir ama bazı değişiklikler kendisini import eden dosyaları tekrar çalıştırır, bazıları tam yenilemeye düşer, class component state'i korunmaz ve Hook'lar yenileme sırasında yeniden çalışabilir. Bunların hepsi makul kurallar. Ben sadece tüm çalışma akışımın bu kuralları aklımda tutmaya bağlı olmasını istemiyorum.
+
+Artık daha az umursamamın bir diğer sebebi de araçların çoğunun yeterince hızlı hale gelmesi.
+
+Framework'ler ve build sistemleri çok gelişti. İyi cache yapıyorlar, bağımlılık grafiklerini takip ediyorlar, her şeyi sıfırdan derlemek yerine sadece değişen kısımları yeniden oluşturuyorlar. Birçok projede sayfayı yenilemek bir saniyenin altında ya da en fazla birkaç saniye sürüyor. Vite, Astro, Next, Turbopack ve benzeri araçlar bu sıkıcı yolu baya iyi bir seviyeye taşıdı.
+
+Sayfayı yenilemek ucuzsa HMR güzel bir optimizasyon olarak kalıyor, tüm işin temeli olmaktan çıkıyor.
+
+Buradaki şerh önemli tabi. Bu yaklaşım sadece sayfa yenilemesi ucuz olduğunda çalışıyor.
+
+Eğer bir projenin ayağa kalkması eziyetse, derleme maliyeti yüksekse, seed verisi yavaşsa, kimlik doğrulaması kırılgansa ya da asıl ekrana ulaşmak için on yere tıklamak gerekiyorsa HMR çok kritik hale gelir. Ağır uygulamalarda katlanılabilir tek çalışma döngüsü o olabilir.
+
+Ama bu aynı zamanda bir koku işareti.
+
+Temiz bir sayfa yenilemesi dayanılmaz hale geldiyse cevap sadece daha iyi bir HMR değildir. Daha hızlı açılış, daha düzgün seed verileri, uzun akışlara doğrudan deep link'ler, daha küçük import'lar, yenilemeye dayanıklı ekranlar ve daha az yerel geliştirme tuzağı da gerekir. [Next.js yerel geliştirme rehberi](https://nextjs.org/docs/app/guides/local-development) boşuna bu tür ince ayar tavsiyeleriyle dolu değil.
+
+Yani HMR'ı hala seviyorum. Sadece ona tapmayı bıraktım.
+
+Geliştirici deneyiminde asıl ölçüt "tarayıcı sayfayı yenilemeden kurtuldu mu?" sorusu değil. Çok daha basit: gerçeği ne kadar hızlı görebiliyorum?
