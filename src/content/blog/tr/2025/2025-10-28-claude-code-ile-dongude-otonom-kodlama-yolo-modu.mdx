@@ -1,0 +1,164 @@
+---
+title: "Claude Code ile Döngüde Otonom Kodlama: YOLO Modu"
+description: "Claude Code'u minimum talimatla bir döngüye alıp kendi haline bıraktığınızda neler oluyor? Otonom AI kodlamada hem büyüleyici hem de biraz ürkütücü deneysel bir yaklaşım."
+date: 2025-10-28
+slug: "claude-code-ile-dongude-otonom-kodlama-yolo-modu"
+tags: ["ai", "claude", "otomasyon", "deneyler"]
+lang: "tr"
+---
+
+Son zamanlarda üzerinde denemeler yaptığım baya çılgın bir konudan bahsetmek istiyorum. Claude Code'u minimum talimatla bir döngüye alıp kendi haline bıraksanız ne olur?
+
+AI destekli kodlamada son seviye YOLO modu bu. Deneysel, riskli ve kesinlikle bir sandbox içinde (tercihen bir Docker container'ında) çalıştırmanız gerekiyor. Ama izlemesi de bir o kadar ilginç.
+
+Resmen vibe coding'in vibe coding'i. Claude'a basit bir hedef veriyorsunuz, sonra geriye yaslanıp her turda işi tekrar tekrar ileri taşımasını izliyorsunuz. Hedef ve talimatlar ne kadar üst seviye olursa ortaya çıkan sonuçlar da o kadar ilginçleşiyor.
+
+Mantık aslında çok basit: Claude Code'u bir döngüye sokup her seferinde aynı temel prompt'u veriyorsunuz. Her iterasyonda Claude kodda değişiklik yapıyor ve döngü devam ediyor. Elinden tutmak yok, mikro yönetim yok. Sadece net bir talimat ve biraz güven.
+
+Temel yapı şu kadar basit:
+
+```bash
+while :; do
+  cat prompt.md | claude -p --dangerously-skip-permissions
+done
+```
+
+Evet, hepsi bu. Gerçekten bu kadar sade.
+
+## İşler Burada İlginçleşiyor
+
+Bir AI agent'ını bu şekilde otonom çalışmaya bıraktığınızda baya ilginç davranışlar ortaya çıkıyor:
+
+**Kendi kendini yönetmeye başlıyor.** Agent kendi iş akışını kuruyor. Kendi testlerini yazıyor, kapsamı koruyor. Hatta bazen tıkandığında pes ettiği bile oluyor (hem biraz komik hem de şaşırtıcı derecede etkileyici).
+
+**Beklenmedik iyileştirmeler yapıyor.** Siz ondan X yapmasını istiyorsunuz, yolda Y ve Z'yi de düzeltip güzelleştiriyor. Siz istediğiniz için değil, daha iyi olabileceklerini fark ettiği için. Anthropic modellerinin istenenin ötesine geçme davranışı tam burada kendini gösteriyor.
+
+**Kesintisiz ilerliyor.** Siz uyurken agent çalışmaya devam ediyor. Sabah uyandığınızda onlarca commit ve bambaşka bir hale gelmiş bir kod tabanıyla karşılaşıyorsunuz.
+
+**Rate limit tuzağı:** Rate limit'lere kesinlikle takılacaksınız ama döngünün umurunda olmayacak; sürekli tekrar deneyecek ve limit penceresi sıfırlandığında kaldığı yerden devam edecek. Bunu sakın API ya da kullanım bazlı faturalandırmada çalıştırmayın!!!
+
+## Benim Kurulumum
+
+Bu süreci daha izlenebilir ve kontrollü hale getirmek için küçük bir shell script'i yazdım. Yaptığı iş özetle şu:
+
+```bash
+#!/usr/bin/env sh
+
+set -eu
+
+# Variables
+ITERATION_COUNT=50
+PROMPT_FILE="${1:-loop/prompt.md}"
+LOG_FILE="loop/loop.log"
+
+# Trap for both interrupt and normal exit
+trap 'cleanup; printf "\n[Interrupted]\n" >&2; exit 130' INT
+trap 'cleanup' EXIT
+
+# Empty the log file if it exists
+echo -n > "$LOG_FILE"
+
+run_once() {
+  # Run claude and tee output to log file and pipe to jq
+  cat "$PROMPT_FILE" \
+  | claude -p \
+    --verbose \
+    --dangerously-skip-permissions \
+    --include-partial-messages \
+    --output-format=stream-json \
+  | tee -a "$LOG_FILE" \
+  | jq -rj --unbuffered '
+      # Simplest possible approach to filter and format the stream
+      # Text blocks
+      if (.type=="stream_event" and .event.type=="content_block_delta" and .event.delta.type=="text_delta") then
+        # Handle actual text content
+        (.event.delta.text | gsub("\\r?\\n"; "\n"))
+
+      # New message block for spacing
+      elif (.type=="stream_event" and .event.type=="message_start") then
+        "\n\n💬 "
+
+      # Tool start
+      elif (.type=="stream_event" and .event.type=="content_block_start" and .event.content_block.type=="tool_use") then
+        "\n\n\u001b[33m🛠  Tool: " + .event.content_block.name + " \u001b[0m"
+
+      # Skip all other event types
+      else
+        empty
+      end
+    '
+  printf '\n\n'
+}
+
+i=1
+while [ "$i" -le $ITERATION_COUNT ]; do
+  printf '\n\n'
+  printf '%0.s▄' $(seq 1 80)
+  printf '\n\n\n\n'
+  (figlet -f doh "$i" | sed -E '/^[[:space:]]*$/d' | sed 's/^/    /') || true
+  printf '\n'
+
+  # Add JSON formatted log header with iteration number
+  echo "{\"type\":\"loop_start_marker\", \"message\":\"==================== New Claude Run $i - $(date) ====================\"}" >> "$LOG_FILE"
+
+  run_once
+
+  # commit and push changes (commented out for safety)
+  # git add .
+  # git commit -m "Loop iteration $i: $(claude --model haiku -p 'summarize the git changes and create one line git commit message')"
+  # git push
+
+  i=$((i+1))
+done
+
+echo "{\"type\":\"loop_all_completed\", \"message\":\"==================== Loop complete ====================\"}" >> "$LOG_FILE"
+
+# Done message
+printf '\n\n'
+printf '%0.s▄' $(seq 1 80)
+printf '\n\n\n'
+(printf '\033[32m'; figlet -f doh "Done" | sed -E '/^[[:space:]]*$/d' | sed 's/^/  /'; printf '\033[0m') || true
+printf '\n\n'
+```
+
+Bu script'i projelerimde log ve prompt dosyalarıyla birlikte bir `loop/` klasöründe tutuyorum. Hem her şey derli toplu duruyor hem de log'ları commit etmek istemezseniz `.gitignore` içine eklemek kolay oluyor.
+
+Script, Claude Code'un `stream-json` formatını kullanıyor; bu da içeride olan biten her şeyi (mesajlar, tool çağrıları, thinking blokları) yapılandırılmış veri olarak veriyor. Bunu `jq` üzerinden geçirip istediğiniz gibi filtreleyip biçimlendirebiliyorsunuz. İlk başta terminal çıktısını izlemek baya keyifli ama bir süre sonra alışıp kendi haline bırakıyorsunuz. Turlar birbirine karışmasın diye de her çalışma arasına `figlet` ile kocaman bir ASCII sayı basıyorum.
+
+Bir de bu log'ları canlı takip edebilmek için gerçek zamanlı bir log görüntüleyici web uygulaması yazdım. Onu da muhtemelen başka bir yazıda anlatırım.
+
+## Güvenlik ve Pratik Dikkat Edilecekler
+
+Bu yaklaşım fazlasıyla deneysel. Production kodunda kesinlikle kullanmayın. Aklınızda bulunması gereken birkaç önemli nokta var:
+
+**Sandbox içinde çalıştırın.** Docker container, sanal makine ya da gözden çıkarabileceğiniz izole bir ortam olsun. Claude `--dangerously-skip-permissions` ile çalışıyor, yani neredeyse her şeyi yapabilir.
+
+**Limit ve maliyetlere dikkat edin.** Ben Max planındayım ve aynı anda iki projede döngü çalıştırdığımda bir saatten kısa sürede rate limit penceresini tüketiyor. Mutlaka iterasyon sınırı koyun (script varsayılan olarak 50'de duruyor).
+
+**Her şeyi gözden geçirin.** Ortaya çıkan kodu körü körüne merge etmeyin. Agent istediklerinizden çok daha fazlasını ya da hiç beklemediğiniz değişiklikleri yapabiliyor. Preview branch sistemi (mesela Vercel preview deployment'ları) burada baya iş kolaylaştırıyor. Gece boyunca yapılan 40-50 turluk değişikliği tek tek incelemek pek eğlenceli değil. Bir de çıkan işin yaklaşık dörtte birini direkt çöpe atmanız gerekebileceğini baştan kabullenin.
+
+**Versiyon kontrolü şart.** Git buradaki tek güvenlik ağınız. Versiyon kontrolü kullanmıyorsanız zaten bu işe hiç girmeyin :D
+
+## Bu Yaklaşım Nelerin Önünü Açıyor?
+
+Peki bunu neden yapalım? Aklıma ilk gelen kullanım alanları şunlar:
+
+**Büyük ölçekli refactoring.** Claude'a bir refactoring hedefi verip tüm kod tabanını sistematik şekilde elden geçirmesini izleyebilirsiniz. Node.js, React gibi bağımlılık yükseltmeleri için baya ideal. Başlamadan önce iyi bir test coverage'ınız varsa, sıkıcı ve tekrarlı işlerin büyük kısmını Claude Code sırtlanabiliyor.
+
+**Proje migrasyonları.** "Bunu X framework'ünden Y framework'üne taşı" tam bu döngü modeline göre bir iş. Tekrarlı ama karar verme gerektiriyor. Ben mesela eski bir PHP projesinde entegrasyon testlerini unit testlere başarıyla geçirdim (KPI olarak test süresi 4 dakika sürüyordu, unit test geçişinden sonra 2 saniyeye indi).
+
+**Dokümantasyon üretimi.** Dosyaları tek tek dolaşıp yorum satırları, docstring'ler ve README güncellemeleri eklemesini sağlayabilirsiniz.
+
+**Test coverage artırma.** "Testi olmayan kodlara test ekle" deyip coverage'ın tırmanışını izleyebilirsiniz.
+
+Bu yaklaşım AI ile kodlamaya bambaşka bir yerden bakıyor. Her adımını kontrol ettiğiniz bir araç yerine, yönünü gösterip önünü açtığınız otonom bir agent gibi çalışıyor. Kontrolü bıraktığınız için biraz ürkütücü, sizin aklınıza gelmeyecek çözümlerle şaşırtabildiği için de heyecan verici.
+
+Geceden sabaha gerçekten etkileyici sonuçlar çıkardığını da gördüm, tamamen raydan çıktığı zamanları da. Önemli olan bunu ne zaman kullanıp ne zaman geleneksel, kontrollü AI yardımında kalacağınızı bilmek.
+
+Prompt tasarımı yine de çok kritik. Prompt'ları kısa ve odaklı tutun ("Test coverage'ı artır" demek, bir sayfalık detaylı talimattan çok daha iyi sonuç veriyor), kapsamı netleştirin (neye dokunabilir, neye dokunmamalı) ve nasıl yapılacağını değil neye ulaşmak istediğinizi yazın. Benim `prompt.md` dosyalarım genelde en fazla 3-5 cümle oluyor. Ne kadar sade, o kadar iyi.
+
+Hala kafa yorduğum bazı açık sorular da var: Agent ne zaman "bitti" kararını veriyor? Commit saymak dışında ilerlemeyi nasıl ölçersiniz? İdeal iterasyon sayısı kaç? Farklı prompt'ları arka arkaya zincirleyebilir miyiz? Gerçekten keşif aşamasında olan bir alan.
+
+Denemek isterseniz gözden çıkarabileceğiniz bir proje ya da Docker container hazırlayın, Claude Code CLI'ı kurun, hedefinizi yazan kısa bir `prompt.md` oluşturun ve düşük bir iterasyon sayısıyla (5-10 gibi) başlayın. Sonuçlar sizi şaşırtabilir; bazen güzel anlamda, bazen de "beklediğim pek bu değildi" anlamında.
+
+Bu model üzerinde denemeler yapmaya devam edeceğim. Siz de denerseniz nelerle karşılaştığınızı duymak isterim. Sadece üç şeyi unutmayın: sandbox, versiyon kontrolü ve makul limitler. YOLO modu dikkatsizlik demek değil.
