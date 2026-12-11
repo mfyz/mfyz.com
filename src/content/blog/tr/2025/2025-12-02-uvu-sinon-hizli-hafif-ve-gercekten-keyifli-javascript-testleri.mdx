@@ -1,0 +1,303 @@
+---
+title: "uvu + Sinon: Hızlı, Hafif ve Gerçekten Keyifli JavaScript Testleri"
+description: "Jest yavaş, Vitest ise hala ağır bir bağımlılık yığını getiriyor. 5KB'lık test runner uvu ile 205 testi 190ms içinde koşturuyorum. Neden geçtiğimi ve kendi reporter'ımı nasıl yazdığımı anlattım."
+date: 2025-12-02
+slug: "uvu-sinon-hizli-hafif-ve-gercekten-keyifli-javascript-testleri"
+tags: ["test", "javascript", "uvu", "sinon", "jest", "performans"]
+lang: "tr"
+---
+
+Biraz test framework'lerinden konuşmak istiyorum. Jest yıllarca bu alanı domine etti, sonra Vitest çıktı ve işleri baya hızlandırdı. Ama ikisi de hala büyük, karmaşık ve arka planda bir sürü gizli iş çeviren araçlar.
+
+Newsletter digester projemde çok daha hafif bir yaklaşım denedim ve test yazmak resmen keyifli hale geldi. 205 test 190ms içinde bitiyor. 🤯 Harici API mock'ları dahil tüm test paketi, Jest'in daha ayağa kalkması bitmeden tamamlanıyor.
+
+uvu + Sinon ikilisine neden şans vermeniz gerektiğini kendi kurulumum üzerinden anlatayım.
+
+## Test Framework Yorgunluğu
+
+Jest, JavaScript dünyasında test yazma işini ciddi şekilde dönüştürdü. Öncesinde her şey dağınıktı ve kurması dertti. Jest tek çatı altında hepsini topladı: test runner, assertion, mocking, coverage. Tek bir araç kurup yola çıkıyordunuz.
+
+Ama Jest yavaş. Gerçekten yavaş. `--maxWorkers` gibi bayraklar ve tüm optimizasyonlara rağmen orta ölçekli bir test paketi 5-10 saniye sürüyor. Büyük projelerde bu süre dakikalara çıkıyor.
+
+Vitest bu konuda ciddi bir adım attı. Daha hızlı, Vite altyapısını kullanıyor ve geliştirici deneyimi daha iyi. Ama yine de yanında 10MB'ın üzerinde bağımlılık ve bir sürü hareketli parça getiriyor.
+
+Ben newsletter digester projemde daha sade bir şey arıyordum. Karmaşık ayarlara ve arka plan sihrine bulaşmadan testleri hızla koşturan bir yapı istiyordum.
+
+## uvu: 5KB'lık Test Runner
+
+uvu sadece 5KB boyutunda bir test runner. Beş kilobayt. Tek bir işi var: testleri çok hızlı koşturmak.
+
+İçinde gömülü assertion kütüphanesi yok (Node'un kendi `assert` modülünü ya da istediğinizi kullanabilirsiniz). Dahili mocking yok (bunun için Sinon var). Arka planda gizli büyü yok. Sadece acayip hızlı bir test runner.
+
+Newsletter digester'daki 205 testin çıktısı şöyle görünüyor (tüm resmi net görmek için kendi yazdığım özel reporter'ı kullanıyorum, aşağıda ona da değineceğim):
+
+```
+config-api
+
+    ✓ getAll should return config as object
+    ✓ getAll should return all config keys
+    ✓ update should update config values
+    ✓ update should update multiple config values
+    ✓ update should handle schedule updates and trigger cron reschedule
+    ✓ update should handle empty body
+    ✓ testAI should return 400 when API key missing
+    ✓ testAI should return 400 when base URL missing
+    ✓ testAI should return 400 when both key and URL missing
+
+cron-api
+
+    ✓ runNow should trigger background check and return success
+    ✓ runNow should not wait for check to complete
+    ✓ runNow should start check even with no active sites
+    ✓ runNow should handle multiple concurrent calls
+
+...
+
+Tests:  205 passed, 205 total
+Time:   0.19s
+```
+
+205 test için 190 milisaniye. Üstelik bu testlerin içinde veritabanı işlemleri, API mock'ları ve uçtan uca entegrasyon testleri de var.
+
+Jest daha yeni açılırken bu paket bitmiş oluyor.
+
+## Kurulum
+
+Önce uvu, sinon ve coverage için c8 paketlerini ekliyoruz:
+
+```bash
+npm install -D uvu sinon c8
+```
+
+Hepsi 3 paket, toplam boyut yaklaşık 1MB. Jest'in 30MB veya Vitest'in 10MB yüküyle karşılaştırınca aradaki fark baya net.
+
+Örnek bir test dosyası şöyle görünüyor:
+
+```javascript
+import { suite } from "uvu";
+import * as assert from "uvu/assert";
+import sinon from "sinon";
+
+const SitesDB = suite("Sites DB");
+
+SitesDB.before.each(context => {
+  // Her testten önce kurulum çalışır
+  context.db = initTestDatabase();
+  context.stubs = [];
+});
+
+SitesDB.after.each(async context => {
+  // Her testten sonra temizlik yapılır
+  context.stubs.forEach(stub => stub.restore());
+  await context.db.close();
+});
+
+SitesDB("should create a new site", async ({ db }) => {
+  const site = await db.createSite({
+    url: "https://example.com/rss",
+    title: "Test Blog",
+    type: "rss",
+  });
+
+  assert.ok(site.id);
+  assert.is(site.title, "Test Blog");
+  assert.is(site.type, "rss");
+});
+
+SitesDB("should fetch all sites", async ({ db }) => {
+  await db.createSite({
+    url: "https://example.com/rss",
+    title: "Blog 1",
+    type: "rss",
+  });
+  await db.createSite({
+    url: "https://example.com/feed",
+    title: "Blog 2",
+    type: "rss",
+  });
+
+  const sites = await db.getAllSites();
+
+  assert.is(sites.length, 2);
+});
+
+SitesDB.run();
+```
+
+Temiz, anlaşılır ve hızlı. Gizli bir konfigürasyon dosyası yok.
+
+## Sinon ile Mocking
+
+uvu içinde mocking desteği gelmiyor, zaten bilinçli olarak böyle tasarlanmış. Bunun için yıllardır sektör standardı olan Sinon'u kullanıyoruz.
+
+OpenAI API çağrılarını nasıl mock'ladığıma bir bakalım:
+
+```javascript
+import { suite } from "uvu";
+import * as assert from "uvu/assert";
+import sinon from "sinon";
+import axios from "axios";
+
+const Extractors = suite("Extractors");
+
+Extractors("should extract posts using LLM", async () => {
+  // HTML döndürmesi için axios'u mock'la
+  const axiosStub = sinon.stub(axios, "get").resolves({
+    data: "<html><article><h2>Post Title</h2></article></html>",
+  });
+
+  // OpenAI cevabını mock'la
+  const openaiStub = sinon.stub(global, "fetch").resolves({
+    ok: true,
+    json: async () => ({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify([
+              { title: "Post Title", url: "https://example.com/post1" },
+            ]),
+          },
+        },
+      ],
+    }),
+  });
+
+  const posts = await extractWithLLM("https://example.com");
+
+  assert.is(posts.length, 1);
+  assert.is(posts[0].title, "Post Title");
+
+  // Temizlik
+  axiosStub.restore();
+  openaiStub.restore();
+});
+
+Extractors.run();
+```
+
+Sinon stub'ları baya güçlü. İstediğiniz fonksiyonu stub'layabilir, çağrıları spy ile izleyebilir, zamanlayıcıları taklit edebilir ve test double'ları oluşturabilirsiniz. Kapsamlı testler için gereken her şey elinizin altında.
+
+## Özel Test Reporter
+
+uvu'nun varsayılan çıktısı oldukça sade. Ben test isimlerini ve dosya gruplarını daha net, görsel hiyerarşisi düzgün bir formatta görmek istedim.
+
+Bunun için uvu çıktısını okuyup yeniden formatlayan küçük bir test runner script'i yazdım:
+
+```javascript
+#!/usr/bin/env node
+import { exec } from "child_process";
+import { promisify } from "util";
+
+const execAsync = promisify(exec);
+
+const colors = {
+  reset: "\x1b[0m",
+  green: "\x1b[32m",
+  red: "\x1b[31m",
+  gray: "\x1b[90m",
+  bold: "\x1b[1m",
+};
+
+async function runTests() {
+  const startTime = Date.now();
+
+  const { stdout } = await execAsync(
+    "NODE_OPTIONS=--experimental-vm-modules node node_modules/uvu/bin.js src/server/__tests__"
+  );
+
+  // Çıktıyı ayrıştır ve yeniden formatla
+  const lines = stdout.split("\n");
+  let passed = 0;
+
+  for (const line of lines) {
+    if (line.includes(".test.js")) {
+      const fileName = line.replace(/.*\//, "").replace(".test.js", "");
+      console.log(`${colors.bold}${fileName}${colors.reset}`);
+    } else if (line.includes("✓")) {
+      const testName = extractTestName(line);
+      console.log(
+        `    ${colors.green}✓${colors.reset} ${colors.gray}${testName}${colors.reset}`
+      );
+      passed++;
+    }
+  }
+
+  const duration = ((Date.now() - startTime) / 1000).toFixed(2);
+
+  console.log("");
+  console.log(
+    `${colors.bold}Tests:${colors.reset}  ${colors.green}${passed} passed${colors.reset}, ${passed} total`
+  );
+  console.log(`${colors.bold}Time:${colors.reset}   ${duration}s`);
+}
+
+runTests();
+```
+
+Bu script bana test isimlerini, dosya gruplarını ve süreyi temiz bir şekilde veriyor:
+
+```
+config-api
+    ✓ getAll should return config as object
+    ✓ update should update config values
+    ✓ testAI should validate API keys
+
+cron
+    ✓ runCheck() should process active sites
+    ✓ updateSchedule() should validate cron expressions
+
+Tests:  205 passed, 205 total
+Time:   0.19s
+```
+
+Hem okunaklı hem hızlı.
+
+## c8 ile Code Coverage
+
+uvu içinde coverage aracı da gelmiyor. Bunun yerine V8'in yerleşik coverage desteğini kullanan c8'i ekliyoruz:
+
+```json
+{
+  "scripts": {
+    "test": "uvu src/server/__tests__",
+    "test:coverage": "c8 uvu src/server/__tests__"
+  }
+}
+```
+
+`npm run test:coverage` çalıştırdığınızda detaylı coverage tablosunu hemen alıyorsunuz:
+
+```
+File                | % Stmts | % Branch | % Funcs | % Lines
+--------------------|---------|----------|---------|--------
+All files           |   94.23 |    89.47 |   92.85 |   94.23
+ api/config.js      |     100 |      100 |     100 |     100
+ api/cron.js        |     100 |      100 |     100 |     100
+ api/sites.js       |   96.15 |    88.23 |     100 |   96.15
+ cron.js            |   91.66 |    85.71 |      90 |   91.66
+ db.js              |   97.56 |    92.85 |     100 |   97.56
+```
+
+Node'un kendi yerleşik coverage altyapısını kullandığı için c8 hem hızlı hem tutarlı sonuç veriyor.
+
+## Kendiniz Deneyin
+
+Newsletter digester projemdeki tüm testler uvu ile çalışıyor:
+
+[github.com/mfyz/newsletter-blog-digester](https://github.com/mfyz/newsletter-blog-digester)
+
+Repoyu klonlayıp `npm test` çalıştırdığınızda 205 testin 200ms'nin altında bittiğini doğrudan görebilirsiniz.
+
+Test dosyaları `src/server/__tests__/` klasörünün altında duruyor. Hepsi sade, açık ve hızlı.
+
+Özel test runner script'i de `run-tests.js` dosyasında. Kendi projeleriniz için alıp rahatça uyarlayabilirsiniz.
+
+## Testler Hızlı Olmalı
+
+Yavaş test paketlerini fazla kanıksadık. "Testler 30 saniye sürüyor" cümlesi neredeyse normal karşılanıyor, bazı projelerde dakikalarca bekliyoruz.
+
+Böyle olmak zorunda değil. uvu, yetenekten ödün vermeden de hızlı test koşturulabileceğini gösteriyor. 190ms'de çalışan 205 kapsamlı test bir sihir değil, sadece iyi mühendislik.
+
+Testler hızlı olduğunda çalışma ritminiz de değişiyor. Arada sırada hatırlayıp çalıştırdığınız bir angarya olmaktan çıkıp geliştirme akışının doğal bir parçasına dönüşüyor. Dolayısıyla hem daha hızlı ilerliyorsunuz hem de yazdığınız koda daha çok güveniyorsunuz.
+
+uvu'ya bir şans verin, büyük ihtimalle eski alışkanlıklara dönmek istemeyeceksiniz.
