@@ -1,0 +1,178 @@
+---
+title: "Ev Yapımı ngrok: SSH ile Kendi Tünelinizi Kurun"
+description: "Webhook testleri için localhost'unuzu dışarı açmanız gerekiyor ama rastgele URL'lerle ya da aboneliklerle uğraşmak istemiyorsanız, SSH tüneli ve NGINX ile sabit ve ücretsiz bir ngrok alternatifi kurabilirsiniz."
+date: 2025-10-21
+slug: "ev-yapimi-ngrok-ssh-ile-kendi-tunelinizi-kurun"
+tags:
+  ["devops", "ssh", "nginx", "geliştirme", "tünel", "webhooks", "ngrok"]
+lang: "tr"
+---
+
+Lokalinizde webhook test ediyorsunuz. Stripe'ın sizin endpoint'inize istek atması lazım. GitHub'ın CI sürecinizi tetiklemesi gerekiyor. Tek bir sorun var: dış dünya sizin `localhost`'unuza ulaşamıyor.
+
+Bu işin standart çözümü ngrok ve açıkçası gayet de iyi bir araç. Ama ücretsiz katmanında her yeniden başlatmada değişen rastgele URL'ler veriyor. Sürekli webhook ayarlarını güncellemek bir noktadan sonra baya yorucu oluyor. Ücretli katmanda sabit subdomain var ama arada bir yaptığınız testler için ona para vermek fazla geliyor. Bunun dışında bant genişliği sınırları, rate limit'ler ve bazı ekipler için trafiği üçüncü parti bir servis üzerinden geçirmenin güvenlik tarafı da cabası.
+
+Bir köşede boş duran aylık 5 dolarlık bir DigitalOcean droplet'im vardı. Bir gün fark ettim ki aradığım şey aslında bildiğimiz SSH reverse tunneling. Kurulumu nasıl yaptığımı adım adım anlatayım.
+
+**Gerekenler:**
+
+- Public IP'li bir VPS (aylık 5 dolarlık DigitalOcean, Linode, elinizde ne varsa)
+- Kurulu bir NGINX
+- Sunucunuza yönlendirilmiş bir domain
+- 5 dakika
+
+## SSH Tüneli
+
+Tek bir basit komut yetiyor:
+
+```bash
+ssh -R 7070:localhost:3000 -N your-server
+```
+
+Bu komut ters yönlü bir tünel açıyor. Sunucunuzun 7070 portu artık doğrudan lokalinizdeki 3000 portuna yönleniyor. `-N` bayrağı da "sadece tüneli aç, uzakta komut çalıştırma" demek. Bu kadar.
+
+Ben genelde her projede kendi portuna göre ayarlı bir alias ya da `npm run tunnel` komutu koyuyorum. Böylece hangi portun nereye gittiğini ezberlemeden tüm projelerde aynı şekilde kullanabiliyorum.
+
+## DNS Ayarları
+
+Domain'inizi sunucunuza yönlendirmeniz gerekiyor. Bunun için iki seçeneğiniz var:
+
+**Wildcard CNAME**: `*.dev.yourdomain.com` kaydını bir kere eklersiniz, tüm alt domain'ler otomatik çalışır. Kolay ama tüm trafiği sunucunuza yönlendirir.
+
+**Manuel A kayıtları**: Her alt domain'i tek tek eklersiniz (`dev.yourdomain.com`, `dev2.yourdomain.com` gibi). Biraz daha fazla iş ama ben bunu tercih ediyorum. Wildcard DNS ile her şeyin sunucuma düşmesini istemiyorum.
+
+## NGINX Yapılandırması
+
+`/etc/nginx/sites-available/dev.yourdomain.com` altında basit bir yapılandırma dosyası oluşturun:
+
+```nginx
+server {
+    listen 80;
+    server_name dev.yourdomain.com;
+
+    location / {
+        proxy_pass http://localhost:7070;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+    }
+}
+```
+
+Sonra aktif hale getirin:
+
+```bash
+sudo ln -s /etc/nginx/sites-available/dev.yourdomain.com /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+## SSL Kurulumu
+
+Şimdi certbot ile SSL ekleyelim:
+
+```bash
+sudo apt install certbot python3-certbot-nginx
+sudo certbot --nginx -d dev.yourdomain.com
+```
+
+Certbot NGINX dosyanızı kendisi düzenliyor, SSL sertifikalarını ekliyor, HTTPS yönlendirmesini ayarlıyor ve otomatik yenilemeyi kuruyor. Sertifikalar 60 günde bir kendiliğinden yenileniyor. Son durumda dosyanız şöyle görünüyor:
+
+```nginx
+server {
+    server_name dev.yourdomain.com;
+
+    location / {
+        proxy_pass http://localhost:7070;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+    }
+
+    listen 443 ssl; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/dev.yourdomain.com/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/dev.yourdomain.com/privkey.pem; # managed by Certbot
+    include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+}
+
+server {
+    if ($host = dev.yourdomain.com) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+    listen 80;
+    server_name dev.yourdomain.com;
+    return 404; # managed by Certbot
+}
+```
+
+`# managed by Certbot` yazan satırların hepsi otomatik eklendi. Artık `https://dev.yourdomain.com` adresi geçerli SSL ile doğrudan lokalinizdeki 3000 portuna ulaşıyor.
+
+## Bu Kurulum Neden İşe Yarıyor?
+
+**Özellikle şu senaryolarda çok iş görür:**
+
+- **OAuth akışlarını test etmek**: Her yeniden başlatmada değişmeyen sabit callback URL'leri
+- **Webhook testleri**: Stripe ödemeleri, GitHub webhook'ları, Twilio callback'leri
+- **Shopify uygulamaları**: URL'yi Partners paneline bir kere girin, bir daha dokunmayın
+- **Mobil uygulama testleri**: Uygulamanızı sabit bir endpoint'e bağlayın
+- **Müşteri demoları**: `https://demo.yourdomain.com`, rastgele bir ngrok adresinden çok daha düzgün duruyor
+
+**Artıları:**
+
+- Rate limit yok. İsterseniz 500 tane test webhook'u tetikleyin.
+- Sabit URL. `https://dev.yourdomain.com` hiç değişmiyor.
+- Kopma derdi yok. Tüneller timeout olmadan günlerce açık kalabiliyor.
+- Birden fazla ortam. Farklı portlar, farklı subdomain'ler demek:
+
+```bash
+ssh -R 7070:localhost:3000 -N your-server  # main
+ssh -R 7071:localhost:3001 -N your-server  # staging
+ssh -R 7072:localhost:3002 -N your-server  # deneysel
+```
+
+**Eksileri:**
+
+- Bir sunucuya ihtiyacınız var (ngrok'un ücretsiz katmanına kıyasla aylık 5 dolar, ama elinizde zaten bir VPS varsa bedava)
+- İlk kurulum 5 dakika sürüyor (ngrok'ta 2 saniye)
+- SSH bağlantısı koparsa elle yeniden başlatmanız gerekiyor (otomatik yeniden bağlanma için `autossh` kullanabilirsiniz)
+
+## Kullanımı Kolaylaştırmak
+
+Bir alias ekleyip işi kısaltabilirsiniz:
+
+```bash
+# ~/.bashrc veya ~/.zshrc
+alias tunnel='ssh -R 7070:localhost:3000 -N yourserver'
+```
+
+Artık sadece `tunnel` yazmanız yetiyor.
+
+Daha da temizi, `~/.ssh/config` dosyasına tanımlamak:
+
+```ssh-config
+Host tunnel
+    HostName your-server.com
+    User youruser
+    RemoteForward 7070 localhost:3000
+    ServerAliveInterval 60
+    ServerAliveCountMax 3
+```
+
+Sonrasında `ssh -N tunnel` çalıştırıyorsunuz. `ServerAlive` ayarları da bağlantının zaman aşımına uğramasını engelliyor.
+
+## Hepsi Bu Kadar
+
+SSH reverse tunneling, NGINX ve Let's Encrypt bir araya gelince elinizde taş gibi bir geliştirme tüneli oluyor. Rate limit yok, rastgele değişen URL yok, aylık abonelik yok.
+
+Sürekli tünele ihtiyacınız varsa ve bütçe ayırmakta sorun görmüyorsanız ngrok hala bu işin en iyi ve en ölçeklenebilir çözümü. Ama uzun soluklu webhook testleri için ya da ek maliyet çıkarmadan sabit bir URL istiyorsanız bu kurulum fazlasıyla iş görüyor. Bir kere kurun, gerisini unutun.
