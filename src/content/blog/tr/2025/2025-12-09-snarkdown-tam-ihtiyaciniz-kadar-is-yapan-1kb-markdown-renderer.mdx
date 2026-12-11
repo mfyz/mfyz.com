@@ -1,0 +1,59 @@
+---
+title: "snarkdown: Tam İhtiyacınız Kadar İş Yapan 1KB Markdown Renderer"
+description: "Marked 50KB, markdown-it ise 100KB. snarkdown sadece 1KB boyutunda ve günlük markdown ihtiyaçlarının yüzde 90'ını rahatlıkla karşılıyor."
+date: 2025-12-09
+slug: "snarkdown-tam-ihtiyaciniz-kadar-is-yapan-1kb-markdown-renderer"
+tags: ["javascript", "markdown", "performans", "kütüphaneler", "minimalizm"]
+lang: "tr"
+---
+
+Bulduğum minik bir markdown kütüphanesini paylaşmak istiyorum: snarkdown. Boyutu sadece 1KB ve gerçekten tam gerektiği kadarını yapıyor.
+
+Çoğu projede elimiz refleks olarak Marked (50KB) ya da markdown-it (100KB) kütüphanelerine gidiyor. Ama blog yazısı özetlerini ya da kullanıcı yorumlarını ekranda göstermek için eksiksiz bir CommonMark desteğine ihtiyacınız yok. Kalın, italik, link, liste ve kod bloğu yeterli oluyor. Gerisi fazlalık.
+
+snarkdown 1KB boyutunda ve tam olarak bunu yapıyor.
+
+## Ne Yapıyor (ve Ne Yapmıyor)?
+
+Destekledikleri: kalın, italik, üstü çizili metin, linkler, listeler, kod blokları ve başlıklar. Yani temel her şey var.
+
+```markdown
+**bold** and _italic_
+[link](https://example.com)
+`code`
+
+- list item
+
+# heading
+```
+
+Desteklemedikleri: tablolar, görseller, dipnotlar ve referans stilindeki linkler. Bunlara ihtiyacınız varsa Marked kullanın. Ama ihtiyacınız yoksa tarayıcıya boşuna 50KB göndermenin ne anlamı var?
+
+## Nasıl Kullanılıyor?
+
+Tek bir fonksiyon. Markdown veriyorsunuz, size HTML dönüyor:
+
+```javascript
+import snarkdown from "https://esm.sh/snarkdown@2.0.0";
+
+const markdown = "**Bold** and *italic* with [links](https://example.com)";
+const html = snarkdown(markdown);
+```
+
+Doğrudan CDN'den yükleyebilirsiniz, build adımına bile gerek yok. Ben kendi newsletter digester projemde şu şekilde kullanıyorum:
+
+```javascript
+import snarkdown from "https://esm.sh/snarkdown@2.0.0";
+
+export default function Posts() {
+  return html`
+    <div dangerouslySetInnerHTML=${{ __html: snarkdown(post.summary) }} />
+  `;
+}
+```
+
+AI tarafında üretilen özetler zaten temel markdown formatında geliyor. snarkdown bunları anında render ediyor.
+
+Açıkçası benim frontend toplamım baya hafif kaldı: Preact (3KB) + HTM (1KB) + snarkdown (1KB) = 5KB. Bunu React + markdown-it ikilisiyle kıyaslayınca (275KB) aradaki fark resmen uçurum.
+
+Çalışan halini görmek isterseniz [github.com/mfyz/newsletter-blog-digester](https://github.com/mfyz/newsletter-blog-digester) reposunda `src/public/pages/Posts.js` dosyasına bakabilirsiniz. Tek satır kod, bu kadar.
