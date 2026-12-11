@@ -1,0 +1,144 @@
+---
+title: "Her Bilgisayarda Lokal AI Çalıştırmanın Aşırı Basit Yolu"
+description: "Ollama ve Gemma 2B ile herhangi bir bilgisayarda tamamen ücretsiz, çevrimdışı ve gizli çalışan lokal AI kurulumu. Bulut API'lerine ya da güçlü donanıma gerek yok."
+date: 2025-12-16
+slug: "her-bilgisayarda-lokal-ai-calistirmanin-asiri-basit-yolu"
+tags: ["ai", "ollama", "gemma", "otomasyon", "local-llm", "gizlilik"]
+lang: "tr"
+---
+
+import ImageZoom from "@components/ImageZoom.astro";
+
+[Newsletter digester](/oss-newsletter-digester-ai-slack-summaries/) projemi ilk geliştirdiğimde refleks olarak OpenAI API'sine yöneldim. Gayet güzel de çalışıyordu. Ama bir noktada fark ettim ki sadece basit özetler çıkarmak için okuduğum her blog yazısını ve bülteni bir bulut servisine gönderiyorum. Gizlilik odaklı, kendi sunucumda barındırdığım (self-hosted) bir araç için bu bana açıkçası pek doğru gelmedi.
+
+Özetleme, genel soru-cevap ve günlük otomasyon işlerini halledebilen yetenekli bir LLM'i canavar gibi bir GPU'ya ihtiyaç duymadan kendi bilgisayarınızda çalıştırabilirsiniz. Bunun için [Ollama](https://ollama.com) ve Gemma 2B ikilisi baya iyi bir çözüm.
+
+## Kurulum
+
+[Ollama](https://ollama.com), lokalde LLM çalıştırmanın en zahmetsiz yolu. Tek komutla kuruyorsunuz, tek komutla model indiriyorsunuz ve hemen çalışmaya başlıyor. Python ortamlarıyla boğuşmak yok, CUDA ayarlarıyla uğraşmak yok, sağdan soldan model dosyası aramak yok.
+
+<ImageZoom
+  src="/images/blog/2025/ollama-screenshot.jpg"
+  alt="Gemma modelini çalıştıran Ollama terminal arayüzü"
+  width={1500}
+  height={1091}
+/>
+
+Eğer daha fazla kontrol ve gelişmiş seçenekler arıyorsanız [LM Studio](https://lmstudio.ai) da tam kapsamlı görsel arayüzü ve model yönetimiyle gayet güzel bir alternatif.
+
+<ImageZoom
+  src="/images/blog/2025/lmstudio-screenshot.jpg"
+  alt="Model yönetimi sunan LM Studio arayüzü"
+  width={1500}
+  height={965}
+/>
+
+### Model Seçimi
+
+Gemma, Google'ın açık model ailesi. Gemini'ye benziyor ve benzer verilerle eğitilmiş. 2B parametreli sürümü resmen minicik (indirmesi 1.4GB) ve neredeyse her makinede çalışıyor. Eski MacBook'larda ya da düşük özellikli sunucularda bile sorun çıkarmıyor.
+
+Elinizde şunlar oluyor:
+
+- **OpenAI uyumlu API**: Mevcut GPT çağrılarınızın yerine doğrudan koyabilirsiniz
+- **Tamamen çevrimdışı**: Makinenizden dışarı hiçbir veri çıkmıyor
+- **Minimum kaynak tüketimi**: 2-4GB RAM ve güncel sayılabilecek herhangi bir CPU yeterli
+- **Hızlı yanıtlar**: Mütevazı bir donanımda bile saniyede 20-50 token
+
+Özet çıkarma, içerik ayıklama, genel soru-cevap ve günlük otomasyon işleri için tam yerinde bir kurulum.
+
+## Kurulum Gerçekten Aşırı Basit
+
+Ollama'yı [ollama.com](https://ollama.com/download) adresinden indirebilirsiniz. macOS, Linux ve Windows tarafında çalışıyor.
+
+Komut satırını tercih ediyorsanız macOS'ta `brew install ollama`, Linux tarafında ise `curl -fsSL https://ollama.com/install.sh | sh` komutuyla hemen kurabilirsiniz.
+
+Gemma 2B modelini indirip çalıştırmak için tek bir komut yetiyor:
+
+```bash
+ollama run gemma:2b
+```
+
+Bu kadar. İlk çalıştırmada modeli indiriyor (1.4GB), ardından sizi doğrudan etkileşimli sohbet ekranına atıyor. Tıpkı ChatGPT gibi ama tamamen bilgisayarınızda çalışıyor.
+
+Daha isabetli ve zeki yanıtlar istiyorsanız `gemma:7b` (4.8GB) ya da `gemma2:9b` (5.5GB) modellerini deneyebilirsiniz. Sadece model adını değiştirmeniz yeterli.
+
+## OpenAI Uyumlu API
+
+Asıl güzel tarafı şu: Ollama, OpenAI uyumlu bir API endpoint'i sunuyor. Yani kodunuz zaten OpenAI ile konuşuyorsa Ollama ile de anında çalışıyor. Tek yapmanız gereken base URL'i değiştirmek.
+
+```javascript
+// OpenAI
+fetch("https://api.openai.com/v1/chat/completions", { ... })
+
+// Ollama
+fetch("http://localhost:11434/v1/chat/completions", { ... })
+```
+
+Aynı istek yapısı, aynı yanıt formatı. Farklı bir URL, farklı bir model adı ve API anahtarına bile gerek yok.
+
+Ortam değişkenleriyle bulut ve lokal arasında kolayca geçiş yapabilirsiniz. Production ortamında OpenAI kullanıp geliştirme aşamasında ya da gizlilik gerektiren işlerde Ollama'ya geçmek bu şekilde baya kolay oluyor.
+
+## Gerçek Kullanım: Newsletter Digester
+
+Benim newsletter digester projem tüm AI işleri için Ollama kullanıyor. Gerçek özetleme kodum tam olarak şöyle:
+
+```javascript
+import axios from "axios";
+
+const AI_BASE_URL = process.env.AI_BASE_URL || "http://localhost:11434/v1";
+const AI_MODEL = process.env.AI_MODEL || "gemma:2b";
+const AI_API_KEY = process.env.AI_API_KEY || "";
+
+async function summarizePost(content) {
+  const response = await axios.post(
+    `${AI_BASE_URL}/chat/completions`,
+    {
+      model: AI_MODEL,
+      messages: [
+        {
+          role: "system",
+          content:
+            "You are a helpful assistant that summarizes blog posts and articles. Provide concise 2-3 sentence summaries.",
+        },
+        {
+          role: "user",
+          content: `Summarize this article:\n\n${content}`,
+        },
+      ],
+      temperature: 0.3,
+    },
+    {
+      headers: {
+        "Content-Type": "application/json",
+        ...(AI_API_KEY && { Authorization: `Bearer ${AI_API_KEY}` }),
+      },
+    }
+  );
+
+  return response.data.choices[0].message.content;
+}
+```
+
+Her şeyi ortam değişkenleri yönetiyor. OpenAI kullanmak istediğinizde `AI_BASE_URL=https://api.openai.com/v1` ve `AI_MODEL=gpt-4o-mini` tanımlamanız yeterli. Lokalde çalıştırmak için varsayılan ayarlarla devam ediyorsunuz.
+
+Digester her gün 20-50 arası blog yazısı işliyor. Gemma 2B, GPU olmayan sunucumda her bir yazıyı 3-5 saniyede özetliyor. Toplam maliyet $0.00. Gizlilik riski sıfır, çünkü her şey lokalde kalıyor.
+
+Kodun tamamına buradan bakabilirsiniz: [github.com/mfyz/newsletter-blog-digester](https://github.com/mfyz/newsletter-blog-digester)
+
+## Artıları ve Eksileri
+
+Gemma 2B'nin en iyi yaptığı iş özetleme. Blog yazılarını ve bültenleri veriyorum, bana açıkçası GPT-3.5 kalitesine yakın, derli toplu 2-3 cümlelik özetler çıkarıyor. Basit senaryolarda HTML içinden içerik ayıklama konusunda da güvenilir. Sayfa yapısından başlıkları, tarihleri ve ana noktaları çekmesini istediğinizde işini yapıyor.
+
+Genel soru-cevap tarafı otomasyon işleri için gayet yeterli. "Bu kod ne yapıyor?" ya da "Bu hata mesajını açıkla" tarzı sorularda sağlam cevaplar veriyor. Kusursuz değil ama toplu içerik işlerken işinizi görüyor.
+
+Karmaşık muhakeme gerektiren işleri bu modelden beklememek lazım. Çok adımlı mantık yürütme, derin teknik analiz ya da birbirine bağlı birden fazla kavramı değerlendirme gibi konularda daha büyük modellere ihtiyacınız var. Yaratıcı yazarlık tarafı da biraz ruhsuz kalıyor. Metin üretebiliyor ama GPT-4 ya da Claude gibi bir üslup beklemeyin.
+
+Uzun bağlamlarda (context) kalite hızlı düşüyor. Gemma 2B teknik olarak 8K token destekliyor ama girdi çok uzadıkça sonuçlar zayıflıyor. Kod yazma tarafı da temel seviyede. Sözdizimini biliyor ve basit fonksiyonları açıklayabiliyor ama [Claude Code](/taming-claude-code/) seviyesinde bir destek beklememek gerekiyor.
+
+Buna rağmen neden lokalde kalmayı tercih ediyorum? Öncelikle içeriğim kendi makinemde kalıyor. Dış servislere API çağrısı yok, altyapımdan dışarı çıkan veri yok. Tamamen ücretsiz; kullanım limiti, aylık fatura ya da sürpriz ödeme derdi yok. API rate limit'lerine takılmak ya da servis kesintisi yaşamak da yok. Üstelik localhost üzerinden API yanıtları 20-50ms sürüyor (OpenAI tarafında bu 200-500ms civarında).
+
+Dolayısıyla özgürce deneme yapabiliyorsunuz. Farklı prompt'lar deneyin, parametrelerle oynayın, 1000 kere üst üste çalıştırın, hiç fark etmez. Maliyet stresi sıfır.
+
+Elbette işin bir donanım ve yetenek dengesi var. Ama gündelik otomasyon işleri için Gemma 2B tam tatlı noktayı yakalıyor.
+
+Benim newsletter digester projem tamamen Ollama üzerinde çalışıyor ve bugüne kadar binlerce yazı işledi. Sıfır maliyet, sıfır gizlilik endişesi ve tutarlı performans. Basit otomasyon işleri için lokal modeller fazlasıyla yeterli.
