@@ -1,0 +1,257 @@
+---
+title: "Build Adımı Olmadan 5KB'da React Deneyimi: Preact + HTM"
+description: "Modern React geliştirme süreci webpack, babel ve yüzlerce megabayt bağımlılık demek. Preact + HTM ise aynı geliştirici deneyimini CDN üzerinden sadece 5KB'da, sıfır build adımıyla veriyor."
+date: 2025-11-25
+slug: "build-adimi-olmadan-5kbda-react-deneyimi-preact-htm"
+tags: ["javascript", "preact", "react", "frontend", "performans", "no-build"]
+lang: "tr"
+---
+
+Biraz React yorgunluğundan bahsetmek istiyorum. Framework'ün kendisinden değil, etrafında biriken devasa araç yığınından bahsediyorum.
+
+Modern bir React projesi açtığınızda işin içine hemen webpack veya Vite, babel ayarları, binlerce npm bağımlılığı ve 50 satırlık kodu derlemek için dakikalar alan build adımları giriyor. Basit bir admin paneli ya da kendi kullandığınız küçük bir iç araç için bu kadar yük baya abartı kaçıyor.
+
+Daha sade bir yol var. Preact (3KB) ve HTM (1KB) ikilisi size React'in component yapısını ve JSX benzeri yazım rahatlığını toplam 5KB içinde veriyor. Üstelik doğrudan CDN üzerinden yükleniyor. Build adımı yok, transpilation yok, karmaşık ayar dosyası yok.
+
+Kodu düzenleyip tarayıcıyı yeniliyorsunuz, hepsi bu.
+
+## React'in Build Yükü
+
+Yanlış anlaşılmasın, React'i seviyorum. Component modeli, hook'lar ve ekosistemi gerçekten çok güçlü. Ama bir noktadan sonra React kullanmak, karmaşık build araçlarıyla boğuşmakla eş anlamlı hale geldi.
+
+JSX yazmak istiyorsanız babel gerekiyor. Kod bölmek istiyorsanız webpack ya da Vite lazım. Modern JavaScript özellikleri için transpilation şart. Günün sonunda elinizde şunlar kalıyor:
+
+- `node_modules` içinde 200MB ve üzeri dosya
+- İlk kurulumda birkaç dakikalık bekleme
+- 5-15 saniye süren dev server açılışı
+- Bazen çalışan bazen takılan hot reload
+- Ne zaman neden bozulduğu belirsiz build ayarları
+
+Milyonlarca kullanıcının girdiği büyük bir ürün geliştiriyorsanız bu karmaşıklık anlaşılabilir. Ama kendi ekibinizin kullanacağı bir yönetim paneli ya da hafta sonu çıkardığınız bir yan proje için durum farklı. Özellik geliştirmekten çok araçlarla uğraşmaya başlıyorsunuz.
+
+## Hafif Alternatif: Preact + HTM
+
+Preact, React ile aynı API'yi sunan 3KB'lık bir alternatif. HTM ise JavaScript'in tagged template literal özelliğini kullanarak size JSX benzeri bir yazım sunan 1KB'lık bir kütüphane.
+
+İkisi toplamda 4KB tutuyor. React (45KB) ve ReactDOM (130KB) ikilisinin toplam 175KB olduğunu düşününce aradaki fark yaklaşık 40 kat.
+
+En güzel tarafı şu: ikisi de doğrudan CDN üzerinden çalışıyor. Dolayısıyla hiçbir build adımına ihtiyacınız kalmıyor.
+
+## Gerçek Bir Örnek
+
+Newsletter digester projemden aldığım gerçek bir component şöyle görünüyor:
+
+```javascript
+import { h } from "https://esm.sh/preact@10.19.3";
+import htm from "https://esm.sh/htm@3.1.1";
+
+const html = htm.bind(h);
+
+export default function Button({
+  children,
+  onClick,
+  variant = "primary",
+  disabled = false,
+}) {
+  const baseClass = "px-4 py-2 rounded-md font-medium transition-colors";
+
+  const variantClasses = {
+    primary: "bg-blue-600 text-white hover:bg-blue-700",
+    secondary: "bg-gray-200 text-gray-800 hover:bg-gray-300",
+    danger: "bg-red-600 text-white hover:bg-red-700",
+  };
+
+  const classes = `${baseClass} ${variantClasses[variant]}`;
+
+  return html`
+    <button
+      type="button"
+      class=${classes}
+      onClick=${onClick}
+      disabled=${disabled}
+    >
+      ${children}
+    </button>
+  `;
+}
+```
+
+Bu birebir çalışan production kodu. Ne derleme var ne transpilation. Bildiğiniz düz JavaScript.
+
+## HTM Sözdizimi
+
+HTM, derleme adımına gerek kalmadan JSX rahatlığı sunmak için tagged template literal yapısını kullanıyor. Temel kullanımları şöyle:
+
+**Basit elementler:**
+
+```javascript
+html`<div class="container">Hello World</div>`;
+```
+
+**Değişken yerleştirme:**
+
+```javascript
+html`<h1>${title}</h1>`;
+```
+
+**Prop geçme:**
+
+```javascript
+html`<button onClick=${handleClick} disabled=${isDisabled}>Click</button>`;
+```
+
+**Component kullanımı:**
+
+```javascript
+html`<${Button} variant="primary">Submit</${Button}>`;
+```
+
+**Koşullu gösterim:**
+
+```javascript
+html`${isLoading && html`<div>Loading...</div>`}`;
+```
+
+**Listeler:**
+
+```javascript
+html`${items.map(item => html`<li key=${item.id}>${item.name}</li>`)}`;
+```
+
+Yazarken resmen JSX yazıyormuş gibi hissediyorsunuz. Tek fark, JSX yerine `html` template string'i kullanmak.
+
+## State ve Hook'lar
+
+Preact tarafında React'ten alışık olduğumuz hook API'si aynen destekleniyor:
+
+```javascript
+import { h } from "https://esm.sh/preact@10.19.3";
+import { useState, useEffect } from "https://esm.sh/preact@10.19.3/hooks";
+import htm from "https://esm.sh/htm@3.1.1";
+
+const html = htm.bind(h);
+
+export default function Posts() {
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/posts")
+      .then(r => r.json())
+      .then(data => {
+        setPosts(data);
+        setLoading(false);
+      });
+  }, []);
+
+  if (loading) {
+    return html`<div>Loading...</div>`;
+  }
+
+  return html`
+    <div class="posts">
+      ${posts.map(
+        post => html`
+          <div key=${post.id} class="post">
+            <h2>${post.title}</h2>
+            <p>${post.summary}</p>
+          </div>
+        `
+      )}
+    </div>
+  `;
+}
+```
+
+`useState`, `useEffect`, `useCallback`, `useMemo`, `useRef` gibi temel hook'ların hepsi React ile aynı şekilde çalışıyor.
+
+## Tam Bir Uygulama Kurulumu
+
+Newsletter digester arayüzünün giriş noktası sadece şu HTML dosyasından ibaret:
+
+```javascript
+// index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Newsletter Digester</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { h, render } from 'https://esm.sh/preact@10.19.3';
+    import App from './pages/App.js';
+
+    render(h(App), document.getElementById('app'));
+  </script>
+</body>
+</html>
+```
+
+Hepsi bu. Webpack ayarı yok, babel kurulumu yok, `package.json` script'leri yok. Sadece bir JavaScript modülü import eden düz bir HTML dosyası.
+
+## Basit Yoldan Routing
+
+`App.js` diğer component'leri import ediyor ve sayfa geçişlerini basit bir state ile hallediyor:
+
+```javascript
+import { h } from "https://esm.sh/preact@10.19.3";
+import { useState } from "https://esm.sh/preact@10.19.3/hooks";
+import htm from "https://esm.sh/htm@3.1.1";
+import Posts from "./Posts.js";
+import Sites from "./Sites.js";
+import Config from "./Config.js";
+
+const html = htm.bind(h);
+
+export default function App() {
+  const [currentTab, setCurrentTab] = useState("posts");
+
+  return html`
+    <div class="min-h-screen bg-gray-50">
+      <header class="bg-white shadow">
+        <nav class="flex space-x-4">
+          <button onClick=${() => setCurrentTab("posts")}>Posts</button>
+          <button onClick=${() => setCurrentTab("sites")}>Sites</button>
+          <button onClick=${() => setCurrentTab("config")}>Config</button>
+        </nav>
+      </header>
+
+      <main class="mx-auto max-w-7xl px-4 py-8">
+        ${currentTab === "posts" && html`<${Posts} />`}
+        ${currentTab === "sites" && html`<${Sites} />`}
+        ${currentTab === "config" && html`<${Config} />`}
+      </main>
+    </div>
+  `;
+}
+```
+
+Ortaya client-side yönlendirmesi (basit state koşullarıyla), state yönetimi ve birden fazla sayfası olan tam teşekküllü bir single-page uygulama çıkıyor. Toplam boyut 5KB (Preact + HTM). Kalan her şey yine aynı CDN üzerinden geliyor.
+
+Açıkçası bu yaklaşımda en zor kısım, frontend geliştirmek için mutlaka build aracı gerektiği alışkanlığını kafadan atmak. Modern tarayıcılar ES modüllerini yerleşik olarak destekliyor. Build araçları bir zorunluluk değil, sadece bir tercih.
+
+## Gerçek Projede Nasıl Çalışıyor?
+
+Yukarıda anlattıklarımın tamamı aktif olarak kullandığım newsletter digester projemden. Tüm frontend tarafı build adımı olmadan Preact + HTM ile kurulu.
+
+İçinde şunlar var:
+
+- Birden fazla sayfa (Posts, Sites, Config, Logs)
+- Tekrar kullanılabilir component'ler (Button, Input, Select, Modal)
+- Hook'larla state yönetimi
+- `fetch` ile API çağrıları
+- Markdown render etme
+- Form yönetimi
+
+Toplam frontend kodu yaklaşık 1500 satır JavaScript. Toplam bağımlılık sayısı sıfır (her şey CDN'den geliyor). Build süresi sıfır saniye.
+
+Kodu incelemek isterseniz GitHub'da açık: [github.com/mfyz/newsletter-blog-digester](https://github.com/mfyz/newsletter-blog-digester)
+
+`src/public/` klasörüne bir göz atın. Her dosya düz JavaScript. Arada derleme yok, bundle yok, gizli sihir yok. Hangi component'i açarsanız tarayıcıda çalışan kodun aynısını görüyorsunuz.
+
+İç araçlar, admin panelleri, prototipler ve yan projeler için devasa bir build karmaşasına hiç gerek yok. Sıfır ayar ve 5KB boyutla derli toplu, bakımı kolay bir arayüz çıkarabilirsiniz. Araçlarla kavga etmek yerine doğrudan özellik yazarsınız ve kaynak kodla tarayıcıda çalışan şey birebir aynı olduğu için kodu takip etmek de çok daha kolay olur.
