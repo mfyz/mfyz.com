@@ -1,0 +1,170 @@
+---
+title: "Claude Code Neden En Sevdiğim LLM Arayüzü?"
+description: "Markdown tabanlı komutları, hook sistemi ve sınırsız otomasyon imkanı sunan shell mimarisiyle Claude Code nasıl ana LLM arayüzüm oldu."
+date: 2025-10-14
+slug: "claude-code-neden-en-sevdigim-llm-arayuzu"
+tags: ["AI", "Claude", "Geliştirici Araçları", "CLI", "Otomasyon"]
+lang: "tr"
+---
+
+Claude Code, LLM'lerle etkileşim kurarken kullandığım ana araca dönüştü. Bunun tek sebebi Anthropic modellerinin kod yazma ve araç kullanma konusunda çok iyi olması değil (ki bu onları agent tabanlı iş akışlarında doğal olarak öne çıkarıyor). Claude Code, başka araçlarda hala pek göremediğim birkaç kritik UX detayını çok iyi tutturmuş durumda.
+
+Onu benim için özel yapan üç temel özelliğe bakalım.
+
+## 1. Serbest Biçimli, Markdown Tabanlı Komut Sistemi
+
+Bu özelliğin öngörülemez doğası yüzünden hem harika hem de bazen baş ağrıtan tarafları var. Ama açıkçası çoğunlukla harika.
+
+Çoğu yapay zeka kodlama aracı sizi katı komut yapılarına hapseder. `/commit` ya da `/fix` yazarsınız, hepsi bu kadar. Seçenekleriniz aracı yapanların belirlediği kalıplarla sınırlıdır.
+
+Claude Code ise bambaşka bir yol izliyor. Basit markdown dosyalarıyla kendi slash komutlarınızı oluşturabiliyorsunuz. `.claude/commands/` klasörüne bir `.md` dosyası atıyorsunuz ve yeni komutunuz hazır. Dosyanın içeriği doğrudan prompt oluyor.
+
+Benim en sevdiğim tarafı şu: **komutların hepsi sadece düz prompt**. Özel bir söz dizimi ya da komut dili öğrenmeniz gerekmiyor. Tercih ettiğiniz dilde normal talimatlar yazıyorsunuz. Markdown dosyasının içine kendi alışkanlıklarınızı, kodlama standartlarınızı, iş akışı adımlarınızı, yani normalde tekrar tekrar yazdığınız her şeyi koyabiliyorsunuz.
+
+Benim kullandığım komutlardan bazıları şunlar:
+
+- Kendi üslubumda blog yazısı yazmak (şu an okuduğunuz yazı da bunlardan biri)
+- Ekibimin standartlarına göre PR incelemek
+- Bizim formatımıza uygun API dokümantasyonu üretmek
+- Proje kurallarına uygun test dosyaları oluşturmak
+- Boşta olan domain isimlerini taramak (birazdan detayına gireceğim)
+
+İşin "baş ağrıtan" tarafı ne? Serbest biçimli olduğu için Claude bazen komutunuzu beklediğinizden farklı yorumlayabiliyor. Ama dürüst olmak gerekirse bu çok nadir oluyor. Olduğunda da markdown dosyasını biraz netleştirip geçiyorsunuz. Sunduğu esneklik, arada bir yaşanan bu belirsizliğe fazlasıyla değiyor.
+
+Bu yaklaşımı asıl güçlü kılan şey, komutlarınızın ihtiyaçlarınızla birlikte evrilebilmesi. Projeniz büyüdükçe ya da ekibin alışkanlıkları değiştikçe sadece markdown dosyalarını güncelliyorsunuz. Eklenti güncellemesi yok, aracı geliştiren şirketin yeni özellik eklemesini beklemek yok.
+
+Gerçek bir örnek vereyim. Benim `/domain-search` komutumun tamamı sadece tek bir markdown dosyası:
+
+```markdown
+# Domain name search command
+
+You're going to generate ideas for a new domain name and use
+the 'whois' command to check if they are available.
+
+Your steps:
+
+1. Ask the user to provide their goals or name ideas
+   for the new domain name.
+
+2. Generate a list of candidate ideas for their domain name.
+   Aim to generate about 200 ideas and write them down into ideas.md.
+
+   - A good domain name is:
+     - Not too long (less than 12 characters unless there's
+       a very good reason to make it longer)
+     - Catchy, easy to remember and say. Not too many words.
+     - Your candidate ideas should have about 75% using .com
+       suffixes and 25% using alternate suffixes like .net, .biz,
+       .io, .co, etc. Alternate suffixes should only be used when
+       they make sense for the product and they fit well with the name.
+
+3. For each idea, run `whois` to check if the name is actually available.
+   Ignore names that are not available.
+
+4. Finally, compile a ranked list of the best available names.
+   Save this to ideas.md.
+
+Next up, ask the user for more information!
+```
+
+Hepsi bu. Artık `/domain-search` yazıp nasıl bir proje üzerinde çalıştığımı söylediğimde Claude 200 tane domain fikri üretiyor, `whois` ile hangilerinin boşta olduğunu kontrol ediyor, alınmış olanları eliyor ve bana sıralanmış bir liste çıkarıyor.
+
+Talimatların tamamen serbest yazıldığına dikkat edin. Claude'a `whois` shell aracını kullanmasını söylüyorum ve direkt çalışıyor. Küçük bir örnek gibi görünebilir ama arkasında çok büyük bir güç var: **Claude Code bilgisayarınızda kurulu olan herhangi bir CLI aracını yönetebiliyor**.
+
+`whois` muhtemelen en basit örnek. Benim favorilerim arasında GitHub CLI (`gh`), Jira için Atlassian CLI ve hata takibi için Sentry CLI var. Geliştiricilere hitap eden araçların çoğunun zaten CLI sürümü bulunuyor. Dolayısıyla MCP sunucuları ya da karmaşık entegrasyonlarla uğraşmadan bile Claude Code ile yapabilecekleriniz baya genişliyor.
+
+Bununla kurduğum komutlardan bazıları:
+
+- Hata loglarından otomatik GitHub issue açmak
+- Commit mesajlarına göre Jira ticket'larını güncellemek
+- Debugging'e başlamadan önce Sentry'de benzer hataları sorgulamak
+- Staging ortamına deploy atıp health check'leri beklemek
+
+Bir de yolo modu var (bunu kullanırken dikkatli olmak lazım). Bu modda Claude komutları çalıştırmadan önce izin sormuyor, bu da aracı resmen uçuruyor. Ben `/domain-search` komutunda yolo modunu kullanıyorum çünkü `whois` çalıştırmasına güveniyorum. Ama production'a deploy atan komutlarda kesinlikle açmıyorum.
+
+Markdown komut sisteminin gücü tam burada yatıyor. Sadece kod yazmakla sınırlı değilsiniz. Metinle tarif edebildiğiniz ve CLI araçlarıyla çalıştırılabilecek her şey özel bir komuta dönüşebiliyor.
+
+## 2. Hook Sistemi
+
+Claude Code'un "baya iyiymiş" seviyesinden "yok artık, bu her şeyi değiştiriyor" noktasına geçtiği yer tam olarak burası.
+
+Hook'lar, Claude'un çalışma akışının farklı noktalarına kendi shell komutlarınızı yerleştirmenizi sağlıyor. Bir komut çalışmadan önce kontrol yapabilir, çıktıları doğrulayabilir, kurallar uygulayabilir ya da başka araçlarla entegre olabilirsiniz. İhtimaller gerçekten sınırsız.
+
+Kendi iş akışımdan gerçek örnekler vereyim:
+
+**Test komutları için pre-tool-use hook'u**: Claude Code'u doğrudan Playwright ya da Jest çağırmak yerine `npm` script'lerini kullanmaya zorluyorum. Çünkü farklı test modları için özel konfigürasyonlarım var. Hook'um doğrudan çalışan `playwright` veya `jest` komutlarını yakalayıp doğru `npm` script'ine yönlendiriyor. Böylece Claude testleri her zaman projenin gerçek ayarlarıyla çalıştırıyor.
+
+**Güvenlik kontrolleri**: Çalıştırılacak tüm shell komutlarını önceden kontrol edip `rm`, `unlink` gibi yıkıcı komutları engelliyorum. Bu sayede Claude'un yanlışlıkla ortalığı dağıtması gibi bir endişem kalmıyor. Hook komutu daha çalışmadan yakalıyor, engellenenler listesiyle karşılaştırıyor ve gerekiyorsa durduruyor.
+
+**Her şeyi loglamak**: Claude Code'un attığı her adımı kaydedip sonradan incelemek istediğim durumlar oluyor. Tüm araç kullanımlarını, zaman damgalarını, girdileri ve çıktıları kaydeden bir logging hook'um var. Karmaşık iş akışlarını debug ederken ya da Claude'un bir probleme nasıl yaklaştığını anlamak için çok işe yarıyor.
+
+Hook'ların en güzel tarafı sadece basit shell script'leri olmaları. Terminalde yapabildiğiniz her şeyi hook olarak yazabilirsiniz. Üstelik bunları yazarken Claude'un kendisinden de yardım alabilirsiniz.
+
+Kullandığım eğlenceli bir örnek paylaşayım. Claude benden girdi beklediğinde bana seslenen bir `user_input_needed` hook'um var:
+
+```bash
+#!/bin/bash
+say "[[volm 0.5]] hey"
+```
+
+Sadece üç satır. Claude durup benden yanıt beklemeye başladığında Mac'im yarı ses seviyesinde "hey" diyor. İşler arasında gidip gelirken inanılmaz pratik oluyor.
+
+Bazıları hook'ları şirketin kendi dahili araçlarına bağlamak için kullanıyor. Bazıları ise uyumluluk tarafında, yapay zeka tarafından üretilen her kod değişikliğini kayıt altına almak için kullanıyor. Claude bir hatayı düzelttiğinde otomatik Jira ticket'ı açan hook'lar bile gördüm.
+
+Hook sistemi, Claude Code'u tek başına duran bir araç olmaktan çıkarıp mevcut geliştirme ortamınızın doğal bir parçasına dönüştürüyor.
+
+## 3. Shell Tabanlı Yapı
+
+Önceki bölümde biraz değindim ama bunu ayrıca açmak lazım. Claude Code'u diğer agent tabanlı LLM araçlarından ayıran asıl fark, doğrudan shell içinde yaşaması. Vaktini terminalde geçiren geliştiriciler için bu çok ciddi bir avantaj ve sınırsız olasılığın kapısını açıyor.
+
+Burada çift yönlü bir entegrasyon var. Bir yanda Claude Code istediğiniz her CLI aracını (`git`, `npm`, `docker`, `kubectl` aklınıza ne gelirse) kullanabiliyor. Ama bence daha da önemli ve eğlenceli olan diğer taraf şu: sizin diğer shell araçlarınız ve script'leriniz de "prompt mode" sayesinde Claude Code'u sıradan bir terminal komutu gibi çağırabiliyor.
+
+Bunun neden bu kadar önemli olduğunu ikiye ayırıp bakalım:
+
+**Claude'un sizin araçlarınızı kullanması**: Claude test çalıştırmak istediğinde sizin gerçek test runner'ınızı kullanıyor. Kod stilini kontrol etmesi gerektiğinde sizin linter'ınızı ve sizin konfigürasyonunuzu kullanıyor. Ortamınızı taklit etmiyor, doğrudan gerçek geliştirme ortamınızda çalışıyor. Dolayısıyla yazdığı kod da sizin gerçek kısıtlarınız, gerçek bağımlılıklarınız ve gerçek ayarlarınızla test edilmiş oluyor.
+
+**Sizin araç ve script'lerinizin Claude'u kullanması**: Oyunu değiştiren kısım burası. Prompt mode ile komut satırından Claude'a doğrudan veri pipe'layabiliyorsunuz:
+
+```bash
+echo "explain this error" | claude --prompt-mode < error.log
+```
+
+Ya da başka script'lerin içinden çağırabiliyorsunuz:
+
+```bash
+# Deploy script'inizin içinde
+if [ $ERROR_COUNT -gt 0 ]; then
+  claude --prompt-mode "Analyze these deployment errors and suggest fixes" < deployment.log
+fi
+```
+
+Hatta tek satırda satır içi bile kullanabiliyorsunuz:
+
+```bash
+git commit -m "🤖 $(claude --model haiku -p 'summarize the git changes and create one line git commit message')"
+```
+
+Bu sayede Claude Code sadece terminalde sohbet ettiğiniz bir LLM olmaktan çıkıp zincirlenebilir, script'lenebilir ve shell ortamının birinci sınıf bir vatandaşı haline geliyor. Bir de giderek büyüyen sandbox'lı Linux ortamları ekosistemini düşününce Claude Code her yerde çalışabilen, baya taşınabilir bir araç oluyor.
+
+Ben bu modu şu işler için kullanıyorum:
+
+- **Otomatik PR incelemeleri**: GitHub Actions her PR diff'i üzerinde Claude'u çalıştırıyor
+- **Log analizi**: Hata loglarını örüntü analizi için Claude'a gönderen bir cron job
+- **Veritabanı sorgusu üretimi**: Doğal dilde yazılan isteği SQL'e çeviren script'ler
+- **Debugging yardımcıları**: CI'da bir test patladığında çıktıyı Claude'a gönderip çözüm önerisi almak
+
+Sonuçta standart bir CLI aracı olduğu için bildiğiniz tüm Unix araçlarıyla birleşiyor. Pipe, yönlendirme, komut zincirleme derken shell scripting hakkında bildiğiniz her şey burada da geçerli.
+
+## Bu Üçlü Neden Fark Yaratıyor?
+
+Markdown komutları, hook'lar ve shell entegrasyonu bir araya geldiğinde tek tek parçaların toplamından çok daha büyük bir şey ortaya çıkıyor.
+
+Markdown komutları Claude'un davranışını özelleştirmenizi sağlıyor. Hook'lar bu davranışı kontrol etmenize ve genişletmenize yarıyor. Shell entegrasyonu ise tüm bunları iş akışınızın her yerine yaymanıza imkan tanıyor.
+
+Üçü birleşince Claude Code ayrı bir yapay zeka aracından çok, terminalinizde yaşayan yetenekli bir ekip arkadaşı gibi hissettiriyor. Kod tabanınızı bilen, ekibin kurallarına uyan, araçlarınızla entegre çalışan ve geliştirme sürecinin herhangi bir yerinden çağırabileceğiniz bir ekip arkadaşı.
+
+Bugüne kadar bir sürü yapay zeka kodlama aracı denedim. Çoğu, yardıma ihtiyacınız olduğunda gidip kapısını çaldığınız harici servisler gibi hissettiriyor. Claude Code ise geliştirme ortamımın gerçekten bir parçası gibi duruyor. İhtiyacım olduğunda orada, gerekmediğinde ayağımın altında dolaşmıyor ve kullandığım her şeyle uyumlu çalışıyor.
+
+LLM'lerle çalışırken ana aracımın bu olmasının sebebi de tam olarak bu. Sadece yapay zeka kalitesiyle ilgili değil (gerçi Claude modelleri bu konuda gayet iyi), asıl farkı entegrasyon kalitesi yaratıyor. Claude Code da bu işi çok iyi beceriyor.
+
+Claude Code ile neler yapılabileceğini daha detaylı incelemek isterseniz [awesome-claude-code](https://github.com/hesreallyhim/awesome-claude-code) reposuna mutlaka göz atın. İçinde tonlarca kaynak, örnek hook, özel komut, entegrasyon ve topluluk aracı var. Claude Code'dan en iyi şekilde faydalanmak için ihtiyacınız olacak hemen her şey orada.
