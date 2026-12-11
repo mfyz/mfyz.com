@@ -1,0 +1,207 @@
+---
+title: "AI Kodlama Agent'ları İçin Sandbox Ortamı: Firewall ve Kısıtlı Shell"
+description: "Claude Code veya diğer AI agent'larını sınırsız ağ erişimiyle mi çalıştırıyorsunuz? Sadece izin verdiğiniz adreslere çıkabilen, iptables firewall'lu izole dev container kurulumumu anlattım."
+date: 2025-11-04
+slug: "ai-kodlama-agentlari-icin-sandbox-ortami-firewall-ve-kisitli-shell"
+tags:
+  [
+    "devops",
+    "docker",
+    "güvenlik",
+    "claude-code",
+    "ai",
+    "devcontainer",
+    "iptables",
+  ]
+lang: "tr"
+---
+
+Bir süredir geliştirme süreçlerimde Claude Code kullanıyorum ve gerçekten çok memnunum. Ama kafamı kurcalayan bir konu vardı: bu AI agent'ları sınırsız ağ erişimiyle çalışıyor. Potansiyel olarak internetteki herhangi bir API'ye, servise ya da endpoint'e ulaşabiliyorlar. Üstüne bir de evin anahtarını teslim ediyorsunuz (bilgisayarınızdaki tüm CLI araçlarının ve ortam değişkenlerinin bulunduğu shell'e tam erişim). Düşününce insanı biraz ürkütüyor.
+
+Çoğu zaman bu durum sorun çıkarmıyor. Ama hassas projeler üzerinde çalışıyorsanız ne olacak? Agent'ın sadece belirli API'lere eriştiğinden emin olmak ya da içeri ve dışarı giden her şeyi kontrol edebildiğiniz tamamen izole bir geliştirme ortamı kurmak isterseniz ne yapacaksınız?
+
+Ben bu problemi çözmek için sandbox'lanmış bir dev container hazırladım. Claude Code'u (veya herhangi bir AI kodlama agent'ını) `iptables` firewall kurallarıyla izole edilmiş bir Docker ortamında çalıştırıyor. Varsayılan olarak her şeyi reddediyor, sadece izin listesine (whitelist) eklediğiniz adreslere geçiş veriyor.
+
+Kurulumun tamamı burada: [github.com/mfyz/ai-coding-agent-devcontainer-sandbox-example](https://github.com/mfyz/ai-coding-agent-devcontainer-sandbox-example)
+
+## Nasıl Çalışıyor?
+
+Bu yapı, Claude Code'un resmi olarak önerdiği dev container tabanlı sandbox yaklaşımını izliyor. **Claude Code host makinenizde değil, container'ın içinde çalışıyor.** Asıl kritik nokta bu. Container varsayılan olarak tüm trafiği kapatan `iptables` kurallarına, yalnızca izin verilen domain'lere ve izole bir dosya sistemine sahip.
+
+Dev container'lar VSCode ile tamamen uyumlu çalışıyor. Projenizi açabiliyor, uygulamayı inceleyebiliyor, debug yapabiliyor ve tüm VSCode eklentilerinizi kullanabiliyorsunuz; her şey container'ın içinde sorunsuz şekilde dönüyor.
+
+Dockerfile şu şekilde:
+
+```dockerfile
+FROM node:22-bookworm
+
+# Install iptables and essential tools
+RUN apt-get update && apt-get install -y \
+    git curl wget vim zsh \
+    iptables iproute2 sudo \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN useradd -m -s /bin/bash -u 1000 devuser
+
+# Install Claude Code as devuser
+USER devuser
+RUN curl -fsSL https://claude.ai/install.sh | bash
+ENV PATH="/home/devuser/.local/bin:${PATH}"
+
+# Switch back to root for firewall initialization
+USER root
+```
+
+Claude root olmayan `devuser` kullanıcısıyla kuruluyor ama container açılış script'i `iptables` kurallarını ayarlayabilmek için root olarak çalışıyor.
+
+Firewall script'i (`init-firewall.sh`) ise şöyle:
+
+```bash
+#!/bin/bash
+
+# Flush existing rules
+iptables -F
+iptables -X
+
+# Default policy: DROP everything
+iptables -P INPUT DROP
+iptables -P FORWARD DROP
+iptables -P OUTPUT DROP
+
+# Allow loopback
+iptables -A INPUT -i lo -j ACCEPT
+iptables -A OUTPUT -o lo -j ACCEPT
+
+# Allow established connections
+iptables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
+iptables -A OUTPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
+
+# Allow DNS
+iptables -A OUTPUT -p udp --dport 53 -j ACCEPT
+iptables -A OUTPUT -p tcp --dport 53 -j ACCEPT
+
+# Whitelist function
+whitelist_domain() {
+    local domain=$1
+    local ips=$(dig +short $domain | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$')
+    for ip in $ips; do
+        iptables -A OUTPUT -d $ip -j ACCEPT
+    done
+}
+
+# Whitelist domains
+whitelist_domain "api.anthropic.com"
+whitelist_domain "claude.ai"
+whitelist_domain "registry.npmjs.org"
+whitelist_domain "github.com"
+whitelist_domain "catfact.ninja"       # Demo API (allowed)
+whitelist_domain "placehold.co"        # Demo image (allowed)
+# dog.ceo and picsum.photos intentionally NOT whitelisted for demo
+```
+
+Önce tüm trafiği varsayılan olarak düşürüyor, loopback ve kurulmuş bağlantılara izin veriyor, DNS'i açıyor ve ardından sadece belirtilen domain'leri whitelist'e ekliyor. Dolayısıyla Claude Code Anthropic API'lerine, npm'e ve GitHub'a erişebiliyor ama açıkça izin vermediğiniz hiçbir yere çıkamıyor.
+
+Docker Compose da tüm parçaları bir araya getiriyor:
+
+```yaml
+version: "3.8"
+
+services:
+  dev-container:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dev-container
+    cap_add:
+      - NET_ADMIN # Required for iptables
+    volumes:
+      - ../src:/workspace
+      - claude-data:/home/devuser/.claude
+    ports:
+      - "3000:3000"
+    stdin_open: true
+    tty: true
+    command: /bin/bash -c "/usr/local/bin/init-firewall.sh && tail -f /dev/null"
+
+volumes:
+  claude-data:
+    driver: local
+```
+
+`iptables` için `NET_ADMIN` yetkisi şart. Kaynak kod host makineden mount ediliyor (sadece açıkça mount ettiğiniz klasörler), Claude'un verileri bir Docker volume'unda kalıcı olarak saklanıyor ve container ayağa kalkarken firewall kuralları otomatik yükleniyor.
+
+## Çalışırken Görelim
+
+Firewall'ın gerçekten iş yaptığını göstermek için içine ufak bir Fastify demo uygulaması koydum:
+
+```javascript
+app.get("/", async (request, reply) => {
+  // Try to fetch from whitelisted API
+  const catFactResult = await fetch("https://catfact.ninja/fact")
+    .then(r => r.json())
+    .catch(e => ({ error: e.message }));
+
+  // Try to fetch from blocked API
+  const dogImageResult = await fetch("https://dog.ceo/api/breeds/image/random")
+    .then(r => r.json())
+    .catch(e => ({ error: e.message }));
+
+  return `
+    <h1>Firewall Demo</h1>
+
+    <h2>Whitelisted API (catfact.ninja):</h2>
+    <pre>${JSON.stringify(catFactResult, null, 2)}</pre>
+
+    <h2>Blocked API (dog.ceo):</h2>
+    <pre>${JSON.stringify(dogImageResult, null, 2)}</pre>
+  `;
+});
+```
+
+`http://localhost:3000` adresini açtığınızda kedi bilgisi API'sinin (whitelist'te olduğu için) sorunsuz döndüğünü, köpek görseli API'sinin ise engellendiğini görüyorsunuz. Firewall resmen canlı canlı çalışıyor.
+
+Başlamak için:
+
+```bash
+# Clone the repo
+git clone https://github.com/mfyz/ai-coding-agent-devcontainer-sandbox-example
+cd ai-coding-agent-devcontainer-sandbox-example
+
+# One command to start everything
+./run.sh
+
+# Or use individual scripts
+./start.sh        # Start container
+./shell.sh        # Enter container
+./claude.sh       # Run Claude Code inside container
+```
+
+İçeride işinizi kolaylaştıran yardımcı script'ler de var: `run.sh` (hızlı başlangıç için build alır, kurar ve çalıştırır), `start.sh`, `stop.sh`, `rebuild.sh`, `shell.sh` (container içine girer) ve `claude.sh` (container içinde Claude Code'u başlatır).
+
+## Ne Zaman Mantıklı?
+
+Bu kurulum size ağ izolasyonu (yalnızca whitelist'teki domain'ler), dosya sistemi izolasyonu (yalnızca mount edilen volume'lar), süreç izolasyonu (her şey container içinde) ve denetlenebilirlik (izin listesi tamamen elinizde) sağlıyor.
+
+**Hangi durumlarda işinize yarar?**
+
+- Güvenliğin kritik olduğu yerlerde (kurumsal ortamlar, hassas projeler, uyumluluk gereksinimleri)
+- API erişimini sıkı kontrol etmek istediğinizde (sadece belirli servislere izin vermek için)
+- Farklı güvenlik gereksinimleri olan çoklu proje kurulumlarında
+- AI agent'larının arka planda hangi ağ çağrılarını yaptığını görmek istediğinizde
+- İzin kontrollerini atlayarak tam otonom agent akışları ve hardcore YOLO modu denerken (bakınız: [Claude Code ile Döngüde Otonom Kodlama: YOLO Modu](/claude-code-ile-dongude-otonom-kodlama-yolo-modu/))
+
+**Dikkat edilmesi gereken yanları:**
+
+- Docker gerektiriyor (herkes geliştirme için container kullanmak istemeyebilir)
+- İlk kurulum, host makinede doğrudan `claude` yazıp çalıştırmaktan daha uzun sürüyor
+- Whitelist bakımı gerekiyor (ihtiyaç çıktıkça domain'leri elle eklemeniz lazım)
+- Az da olsa container kaynak maliyeti var
+
+Kişisel yan projelerde günlük geliştirme yaparken bu kadar uğraşmaya değer mi? Muhtemelen gereksiz; Claude'u direkt kendi makinenizde çalıştırın geçin. Ama güvenlik hassasiyeti olan ortamlarda ya da ağ erişimi üzerinde net kontrol istediğinizde bu yapı baya sağlam çalışıyor.
+
+## Kısacası
+
+Varsayılan reddetme, açık whitelist ve container izolasyonu. AI kodlama agent'larının nereye erişip ne yapabileceği tamamen sizin kontrolünüzde.
+
+[Repoyu](https://github.com/mfyz/ai-coding-agent-devcontainer-sandbox-example) klonlayıp whitelist'i kendi ihtiyaçlarınıza göre düzenlemeniz yeterli. İçindeki demo uygulama da her şeyin düzgün çalıştığını doğrulamayı kolaylaştırıyor.
