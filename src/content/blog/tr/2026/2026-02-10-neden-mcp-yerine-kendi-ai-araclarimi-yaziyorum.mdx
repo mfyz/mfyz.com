@@ -1,0 +1,60 @@
+---
+title: "Neden MCP Yerine Kendi AI Araçlarımı Yazıyorum?"
+description: "Claude'a sınırsız MCP erişimi vermek yerine dar kapsamlı kendi araçlarımı yazıyorum. Kişisel AI iş akışlarında özel script'lerin MCP sunucularından neden daha mantıklı olduğunu anlattım."
+date: 2026-02-10
+slug: "neden-mcp-yerine-kendi-ai-araclarimi-yaziyorum"
+tags: ["yapay-zeka", "claude", "mcp", "araçlar", "otomasyon"]
+lang: "tr"
+social_post: |
+  Herkes Claude'a MCP bağlıyor, ben başka bir yol seçtim.
+
+  Yetkileri bilerek sınırlı basit script'ler yazdım. Gmail aracım okuyup etiketleyebiliyor ama silemiyor, gönderemiyor.
+
+  Daha az yetki, daha fazla kontrol ve gerçek güven.
+---
+
+Güncel yapay zeka araçları ekosisteminde bir süredir beni rahatsız eden bir konudan bahsetmek istiyorum. Herkes MCP (Model Context Protocol) konusunda baya heyecanlı, çünkü Claude'u neredeyse her şeye bağlamayı kolaylaştırıyor. Etkileyici mi? Kesinlikle. Ama Gmail, Calendar, Google Drive ve benzeri servisler için kendi araç script'lerimi yazdıktan sonra çok daha verimli ve güvenli bir yaklaşıma geçtim.
+
+## MCP Problemi #1: Sınırsız Erişim
+
+Claude'a bir MCP sunucusu bağladığınızda çoğu zaman ona tüm kapıların anahtarını teslim etmiş oluyorsunuz. Çünkü bu sunucuların büyük çoğunluğunda ince ayarlı yetki mekanizmaları yok. Gmail MCP'sini mi kurdunuz? Claude artık e-postalarınızı okuyabiliyor. Aynı zamanda e-posta yazabiliyor, silebiliyor ve gelen kutunuzda aklınıza gelen neredeyse her işlemi yapabiliyor.
+
+Bu ciddi bir güven gerektiriyor.
+
+MCP'ler kötü demiyorum. Baya pratikler. Ama bu pratikliğin yanında kimsenin pek konuşmadığı bedeller var.
+
+## MCP Problemi #2: Context Şişmesi
+
+Bir de beni şaşırtan bir maliyet tarafı var. Claude bir MCP kullandığında araç şemalarını, bağlantı detaylarını ve bazen iç kullanım ipuçlarını context penceresine yüklüyor. Bu da her istekte parasını ödediğiniz fazladan token demek. Ve zamanla baya birikiyor.
+
+Bir ajanın yapabileceği her şeyi ona her an uzun uzun anlatmanıza gerek yok. Claude ve Opus gerçekten akıllı modeller. Minimum ipucuyla ne yapacağını çözebiliyor. Üstelik shell kullanımında şaşırtıcı derecede iyiler. Bu önemli, çünkü shell komutları evrensel bir düzene sahip. Yardım sayfaları var, öngörülebilir kalıpları var. Claude zaten bunları nasıl keşfedip kullanacağını biliyor.
+
+Dolayısıyla ağır MCP şemalarını her istekte yüklemek yerine Claude'a sadece "X işi için şöyle bir araç var, nasıl kullanıldığını görmek için `--help` çalıştır" diyorum. Araçların dokümantasyonu tek bir `CLAUDE.md` dosyasında duruyor. Context yükü neredeyse sıfır.
+
+## Benim Yaklaşımım: Dar Kapsamlı Özel Araçlar
+
+MCP yerine ilgili API'leri saran basit Node.js ya da bash script'leri yazdım. Hepsi global Claude yapılandırma klasörüm olan `~/.claude/tools/` altında duruyor. Bu araçların tam olarak ne yapabileceğini ben belirliyorum. Daha da önemlisi, ne yapamayacağını da ben belirliyorum.
+
+Mesela `gmail.js` aracımı ele alalım. E-postalarda arama yapabiliyor, içeriği okuyabiliyor, etiket ekleyip çıkarabiliyor ve okundu ya da okunmadı diye işaretleyebiliyor.
+
+Nelerin eksik olduğunu fark ettiniz mi? Silme yok. Gönderme yok. Taslak oluşturma yok. Bunu bilerek bu şekilde tasarladım.
+
+Aynı durum `drive.js` ve `contacts.js` araçlarım için de geçerli. Silme özelliği yok. Bilinçli olarak eklemedim.
+
+Biri çıkıp "Claude o script'leri okuyup tersine mühendislik yaparak API'ye yıkıcı istekler atabilir" diyebilir. API anahtarlarını ve yetkileri ince ayarlı yapılandırmak da tam burada devreye giriyor. Ajanlarınıza tam otonomi vermek istemediğiniz sürece yıkıcı izinleri hiç açmıyorsunuz. Tam otonomi isterseniz de bu varsayılan bir durum değil, bilinçli bir karar oluyor.
+
+## MCP Ne Zaman Mantıklı?
+
+Hiç MCP kullanmayın demiyorum. Tam API erişimine gerçekten ihtiyacınız varsa ve implementasyona güveniyorsanız gayet mantıklı. Entegrasyonun bakımını başkası üstleniyorsa ve o yükü sırtlamak istemiyorsanız da öyle. Ya da henüz deneme aşamasındaysanız ve kısıtlamalarla uğraşmak istemiyorsanız yine iş görür.
+
+Kendi kişisel verimlilik sistemimde ise bu sınırları özellikle istiyorum. Claude'un takvimime bakıp e-postalarımı kontrol eden faydalı bir asistan olmasını istiyorum. Gelen kutumu temizleyebilmesini ya da benim adıma toplantı ayarlayabilmesini istemiyorum.
+
+## Kendiniz Yazmak Zor Değil
+
+Yazdığım araçların hepsi resmi API'leri kullanan basit JavaScript dosyaları. Gmail tarafında Google App Passwords ile IMAP kullanıyorum. Calendar, Tasks, Drive, Sheets ve YouTube için ise Google OAuth ve resmi REST API'lerini kullanıyorum.
+
+Neredeyse tamamını vibe coding ile yazdım. İşin en keyifli kısmı da açıkçası burası. Claude Code'a, kendi kurallarınız ve ihtiyaçlarınız doğrultusunda kendi araçlarını yazdırmak baya eğlenceli.
+
+Kodlar her satırını anlayabileceğim kadar sade. Bir şey bozulduğunda kendim düzeltebilirim ama genelde uğraşmıyorum, Claude'a düzelttiriyorum. Yeni bir özellik gerektiğinde de yine Claude'a ekletiyorum.
+
+Bazen daha az yetki daha fazla kontrol demek. Daha fazla kontrol de sisteme gerçekten güvenebilmeniz demek.
