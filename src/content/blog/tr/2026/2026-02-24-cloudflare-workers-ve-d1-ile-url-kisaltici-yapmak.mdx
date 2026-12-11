@@ -1,0 +1,251 @@
+---
+title: "Cloudflare Workers ve D1 ile URL Kısaltıcı Yapmak"
+description: "Cloudflare edge üzerinde Workers, D1 (SQLite) ve Hono kullanarak hafif bir URL kısaltıcı kurulumu. Artı Zero Trust ile admin panelini koruma."
+date: 2026-02-24
+slug: "cloudflare-workers-ve-d1-ile-url-kisaltici-yapmak"
+tags: ["cloudflare", "workers", "serverless", "typescript", "rehber"]
+lang: "tr"
+social_post: |
+  Cloudflare Workers, D1 (edge SQLite) ve Hono ile kendi URL kısaltıcımı yaptım.
+
+  Tamamı ~150 satır TypeScript, yönlendirmeler 10ms altında ve ücretsiz paket fazlasıyla yetiyor. Zero Trust admin kurulumunu da anlattım.
+---
+
+Kendi linklerim için kişisel bir URL kısaltıcı yapmak istedim. SaaS ürünü çıkarmak gibi bir derdim yoktu, sadece hafif ve hızlı bir araç arıyordum. Cloudflare Workers bu iş için biçilmiş kaftan gibi duruyordu. Küresel dağıtık yapı, yüksek hız ve kişisel kullanım için fazlasıyla yeten ücretsiz paket.
+
+Nasıl kurduğumu adım adım anlatayım.
+
+## Kullandığım Stack
+
+- **Cloudflare Workers**: runtime katmanı
+- **D1**: veritabanı (edge üzerinde çalışan SQLite)
+- **Hono**: web framework'ü (ufak, hızlı ve edge için tasarlanmış)
+- **Cloudflare Zero Trust**: admin panelini korumak için (50 kullanıcıya kadar ücretsiz)
+
+Hepsi bu kadar. Docker yok, sunucu yönetimi yok, Postgres kurulumu yok. Sadece Cloudflare'in edge ağı üzerinde çalışan TypeScript kodu.
+
+## İlk Kurulum
+
+Wrangler'ı (Cloudflare'in CLI aracı) kurup projeyi başlatalım:
+
+```bash
+npm install -g wrangler
+wrangler login
+mkdir url-shortener && cd url-shortener
+npm init -y
+npm install hono
+```
+
+Sonrasında `wrangler.toml` dosyasını oluşturun:
+
+```toml
+name = "url-shortener"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+routes = [{ pattern = "s.yourdomain.com", custom_domain = true }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "my-shortener"
+database_id = "your-database-id-here"
+```
+
+D1 veritabanını Cloudflare panelinden oluşturup (Workers & Pages > D1 > Create) gelen veritabanı ID'sini konfigürasyona yapıştırın. Bunu CLI üzerinden `wrangler d1 create my-shortener` komutuyla da yapabilirsiniz ama benim API token'ımın ilk başta gerekli yetkileri olmadığı için panelden açmak daha pratik geldi.
+
+## Veritabanı
+
+Tek bir tablo yetiyor.
+
+```sql
+CREATE TABLE IF NOT EXISTS links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  url TEXT NOT NULL,
+  clicks INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_slug ON links(slug);
+```
+
+Bu şemayı D1 veritabanınızda çalıştırın. Paneldeki D1 Console sekmesine doğrudan yapıştırabilirsiniz ya da CLI kullanabilirsiniz:
+
+```bash
+wrangler d1 execute my-shortener --file=schema.sql
+```
+
+## Worker Kodu
+
+Uygulamanın kalbi burası. Üç temel işi olan bir Hono sunucusu: yönlendirme, admin API ve admin arayüzü.
+
+### Yönlendirme (Redirect) Handler'ı
+
+Bir URL kısaltıcının asıl görevi belli. Slug'ı bul, hedef URL'ye yönlendir:
+
+```typescript
+import { Hono } from "hono";
+
+type Bindings = { DB: D1Database };
+const app = new Hono<{ Bindings: Bindings }>();
+
+app.get("/:slug", async c => {
+  const slug = c.req.param("slug");
+
+  if (slug === "favicon.ico" || slug === "robots.txt") {
+    return c.notFound();
+  }
+
+  const link = await c.env.DB.prepare(
+    "SELECT id, url FROM links WHERE slug = ?"
+  )
+    .bind(slug)
+    .first<{ id: number; url: string }>();
+
+  if (!link) return c.text("Not found", 404);
+
+  // Yönlendirmeyi bekletmeden tıklama sayacını artır
+  c.executionCtx.waitUntil(
+    c.env.DB.prepare("UPDATE links SET clicks = clicks + 1 WHERE id = ?")
+      .bind(link.id)
+      .run()
+  );
+
+  return c.redirect(link.url, 301);
+});
+
+export default app;
+```
+
+Buradaki `waitUntil` numarası baya güzel. Tıklama sayacını arka planda güncelliyor ama kullanıcıyı bu yazma işlemi için bekletmiyor. Yönlendirme anında gerçekleşiyor.
+
+### Admin API
+
+Link oluşturmak ve yönetmek için birkaç API endpoint'i ekleyelim:
+
+```typescript
+// Kısa link oluştur
+app.post("/api/links", async c => {
+  const { url, slug: customSlug } = await c.req.json();
+
+  // URL doğrulaması
+  try {
+    new URL(url);
+  } catch {
+    return c.json({ error: "Invalid URL" }, 400);
+  }
+
+  const slug = customSlug || generateSlug();
+
+  const result = await c.env.DB.prepare(
+    "INSERT INTO links (slug, url) VALUES (?, ?) RETURNING *"
+  )
+    .bind(slug, url)
+    .first();
+
+  return c.json({ link: result }, 201);
+});
+
+// Tüm linkleri listele
+app.get("/api/links", async c => {
+  const links = await c.env.DB.prepare(
+    "SELECT * FROM links ORDER BY created_at DESC LIMIT 50"
+  ).all();
+  return c.json({ links: links.results });
+});
+
+// Link sil
+app.delete("/api/links/:slug", async c => {
+  const slug = c.req.param("slug");
+  await c.env.DB.prepare("DELETE FROM links WHERE slug = ?").bind(slug).run();
+  return c.json({ ok: true });
+});
+
+function generateSlug(): string {
+  const chars =
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => chars[b % chars.length]).join("");
+}
+```
+
+## Deploy ve Test
+
+```bash
+# D1 emülatörü ile lokal geliştirme
+wrangler dev
+
+# Production'a deploy
+wrangler deploy
+```
+
+`wrangler dev` size eksiksiz bir lokal D1 emülatörü veriyor, dolayısıyla production verisine hiç dokunmadan her şeyi rahatça test edebiliyorsunuz. Hazır olduğunuzda `wrangler deploy` kodu saniyeler içinde Cloudflare'in tüm edge sunucularına yayıyor.
+
+Özel domain'inizi Cloudflare panelinde Workers & Pages > worker adınız > Settings > Domains & Routes altından ekleyebilirsiniz.
+
+## Zero Trust ile Admin Panelini Korumak
+
+Bu projenin en çok hoşuma giden kısmı burası oldu. Worker içine sıfırdan authentication kodu yazmak yerine işi ağ seviyesinde Cloudflare Zero Trust'a bırakıyorsunuz. Tarayıcıdan gelen erişimler için worker kodunun kimlik doğrulamadan haberi bile olması gerekmiyor.
+
+1. Cloudflare panelinde **Zero Trust** bölümüne gidin
+2. Domain'iniz için bir **Access Application** oluşturun
+3. Uygulama domain'ini `s.yourdomain.com`, yolları da `/admin*` ve `/api/*` olarak ayarlayın
+4. Bir erişim politikası ekleyin (e-posta OTP veya GitHub OAuth gibi)
+
+Bu kadar. Biri `/admin` veya `/api/*` adresine girmeye çalıştığında Cloudflare isteği önden yakalayıp giriş yapmasını istiyor. Worker'a sadece doğrulanmış istekler ulaşıyor.
+
+Script'lerden veya ajanlardan programatik erişim için yedek olarak bir API anahtarı ekleyebilirsiniz:
+
+```bash
+wrangler secret put API_KEY
+```
+
+Sonrasında auth middleware içinde bunu kontrol edin:
+
+```typescript
+api.use("/*", async (c, next) => {
+  // CF Zero Trust bunları otomatik ekler
+  const cfJwt = c.req.header("Cf-Access-Jwt-Assertion");
+  const cfCookie = c.req.raw.headers
+    .get("Cookie")
+    ?.includes("CF_Authorization");
+  if (cfJwt || cfCookie) return next();
+
+  // Yedek: programatik erişim için API anahtarı
+  const auth = c.req.header("Authorization");
+  if (c.env.API_KEY && auth === `Bearer ${c.env.API_KEY}`) return next();
+
+  return c.json({ error: "Unauthorized" }, 401);
+});
+```
+
+## Yolda Takıldığım Yerler
+
+Kurulum sırasında birkaç küçük pürüzle karşılaştım:
+
+**Wrangler API token yetkileri.** Başlangıçtaki token'ım D1 veritabanı oluşturmak için gereken izinlere sahip değildi. Token scope'larıyla boğuşmak yerine veritabanını doğrudan Cloudflare panelinden açtım, sorunsuz çalıştı. CLI zaten esasen deploy için lazım oluyor.
+
+**Deploy sonrası "No such table: links" hatası.** Şemayı lokalde çalıştırıp production D1 veritabanında çalıştırmayı unutmuşum. Lokal geliştirme ayrı bir emüle veritabanı kullanıyor. Şemayı uzak veritabanına ayrıca uygulamanız gerekiyor.
+
+**Zero Trust'ın admin arayüzünden gelen API çağrılarını bloklaması.** `/api/*` altına Zero Trust koruması koyunca admin sayfasının `fetch` çağrıları hata vermeye başladı. Tarayıcı Zero Trust ile doğrulanmıştı ve cookie elindeydi ama ben bunu kontrol etmiyordum. JWT header'ına ek olarak `CF_Authorization` cookie'sini de kontrol edince sorun çözüldü.
+
+## Ücretsiz Paket Fazlasıyla Yetiyor
+
+Kişisel bir URL kısaltıcıda ücretsiz limitlerin yanına bile yaklaşmazsınız:
+
+- **Workers:** Günlük 100 bin istek
+- **D1 okuma:** Günlük 5 milyon satır
+- **D1 yazma:** Günlük 100 bin satır
+- **D1 depolama:** 5 GB
+- **Zero Trust:** 50 kullanıcı
+
+Yani tüm sistem sıfır maliyetle çalışıyor.
+
+## Vibe-Coding İçin İnanılmaz Rahat
+
+Beni asıl şaşırtan şey, Cloudflare ekosisteminin vibe-coding akışına ne kadar iyi oturduğu oldu. Workers, D1, R2 ve Wrangler CLI çok az sürtünmeyle bir arada çalışıyor. Build adımı yok. TypeScript yazıyorsunuz, `wrangler deploy` diyorsunuz ve saniyeler içinde tüm dünyada canlıda. Abartmıyorum, gerçekten saniyeler içinde. Deploy çıktısında dosya yükleme dahil 4-5 saniye sürdüğünü görüyorsunuz. Docker imajı yok, CI pipeline beklemek yok, cold start derdi yok.
+
+Workers ayrıca kutudan çıktığı gibi preview URL desteği sunuyor, ki halka açık uygulamalar için baya iyi. Ben kapattım çünkü Zero Trust kuralları preview URL'lere uygulanmıyor ve admin panelinin preview domain'inde açıkta kalmasını istemedim. Ama dışa açık bir proje geliştiriyorsanız preview URL'ler her deploy'da anında staging ortamı veriyor.
+
+Monorepo tarafı da tertemiz. Her worker için bir klasör, her klasörün kendi `wrangler.toml` ve `package.json` dosyası oluyor. `cd workers/url-shortener && wrangler deploy` diyerek bağımsız deploy atabiliyorsunuz. Aynı repoya başka küçük araçlar için yeni worker'lar eklemeyi planlıyorum. Konteyner ya da altyapı işleriyle uğraşmak istemediğiniz hafif serverless uygulamalarda Workers + D1 ikilisi gerçekten çok sağlam.
