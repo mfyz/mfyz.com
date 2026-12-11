@@ -1,0 +1,74 @@
+---
+title: "Bir Yılın Ardından Coolify Deneyimim"
+description: "Coolify kendi sunucunuzda Vercel'e şaşırtıcı derecede yakın bir deploy deneyimi sunuyor. Ama sürekli güncelleme trafiği ve temel düzeyde kalan gözlemlenebilirlik beni biraz temkinli tuttu."
+date: 2026-04-28
+slug: "bir-yilin-ardindan-coolify-deneyimim"
+tags: ["coolify", "self-hosting", "devops", "docker", "gitops"]
+lang: "tr"
+social_post: >-
+  Coolify, kendi sunucunuzda Vercel rahatlığına baya yaklaşıyor. Kolay kurulum,
+  akıcı GitOps, güçlü container arayüzü. Ama sık güncellemeler, kritik servis
+  sınırları ve orta karar log/izleme tarafı beni temkinli tutuyor.
+---
+
+Bir süredir kendi uygulamalarımı self-hosting ile çalıştırmaya daha fazla vakit ayırıyorum ve Coolify denediğiniz anda kafanıza yatan o araçlardan biri. Birkaç hobi projemi Vercel'den kendi sunucuma taşıdım; bu geçişi beklediğimden çok daha acısız hale getiren parça açıkçası Coolify oldu.
+
+Sunduğu fikir basit: Vercel'in sağladığı rahatlığın önemli bir kısmını ver, ama kendi altyapımda çalıştırayım. Bu vaat zaten başlı başına baya cazip.
+
+Kurulumu da gerçekten kolay.
+
+İlk deploy'u görene kadar bütün hafta sonunuzu yiyen dev bir ops projesine girişmiş gibi hissettirmiyor. Zaten repolar, container'lar ve SSH ile bağlandığınız sunucular üzerinden düşünmeye alışkınsanız Coolify hızlıca aradan çekiliyor ve işinize bakmanızı sağlıyor.
+
+## İlk anda hoşuma giden şeyler
+
+Benim için en büyük artı, GitOps tarzı bir akışla deploy açmanın ne kadar kolay olduğu oldu. Repoyu bağlıyorsunuz, ayarları doğru yere işaretliyorsunuz, geri kalan bağlantı işlerinin çoğunu Coolify hallediyor. Bu kısım gerçekten cilalı çalışıyor.
+
+Vercel benzetmesi de tam burada mantıklı gelmeye başlıyor. İki ürün birebir aynı olduğu için değil, günlük çalışma akışı benzer bir rahatlık sunduğu için. Kodu push et, deploy tetiklensin, aradaki tutkal işlerini platform halletsin.
+
+Subdomain ve proxy katmanını da şaşırtıcı derecede temiz yönetiyor. Kutudan çıktığı gibi otomatik subdomain üretmesi kulağa ufak bir detay gibi geliyor, ama arkasında normalde ne kadar ince ayar ve uğraş yattığını hatırlayınca değerini anlıyorsunuz.
+
+Preview deployment tarafı ise baya ciddi bir artı değer. Her PR'ın kendi önizleme URL'ini alması rahatlığını self-hosted bir kurulumda sıfırdan kurmak sadece zahmetli değil, gerçekten zor bir iş. Otomatik subdomain üretimi, reverse proxy, deploy otomasyonu ve bu önizleme ortamlarının maliyeti katlamaması için elde yeterli boş kapasite gerekiyor. Preview deployment'ların genelde yönetilen platformlara özgü hissettirip başka her yerde eğreti durmasının sebebi de bu. Coolify bu işi çok kolaylaştırıyor, ki bu da self-hosting lehine güçlü bir argüman ekliyor.
+
+Ayrıca Coolify'ın container yönetim arayüzünü de çok başarılı buluyorum. Bu nokta dışarıdan göründüğünden daha önemli. Öncesinde hafif container ve stack yönetimi için Portainer kullanıyordum, dolayısıyla bu katmandan ne beklediğime dair kafamda zaten net bir çıta vardı.
+
+Ne çalışıyor açıkça görmek, loglara bakmak, deploy geçmişini ve hareketleri takip etmek, gizli değişkenleri (secrets) yönetmek ve temel operasyon işlerini sürtünmesiz halletmek istiyorum. Birçok self-hosting aracı container ayağa kaldırabiliyor ama onları rahatça yönetmek başka bir hikaye. Coolify bu kısmı gerçekten iyi çözmüş.
+
+Coolify kullanırken her ufak iş için tekrar ham Docker komutlarına inmek zorunda kalmadım. Kişisel uygulamalar ve ufak servisler için bu büyük bir fark yaratıyor. Container etrafındaki iyi bir UX, self-hosting'i olduğundan daha yorucu hissettiren o gereksiz sürtünmenin çoğunu ortadan kaldırıyor.
+
+## En büyük çekincem
+
+Beni biraz huzursuz eden taraf ise güncelleme süreci.
+
+Coolify güncelleme bildirimleri gönderiyor, bu güzel bir şey. Bir şeylerin ilgilenilmesi gerektiğinde haberim olsun isterim. Ama bir süre sonra durum biraz WordPress eklenti bakımına benzemeye başlıyor. Ortada çok fazla hareketli parça, çok sık gelen bağımlılık güncellemesi ve "acaba bu haftaki güncelleme önemli bir şeyi bozar mı?" diye düşündüren fazla an oluyor.
+
+Her şeyi gerçekten güncel tutmak isterseniz bu iş haftalık bir angaryaya dönüşebiliyor. Bu da platformun sizde bıraktığı hissi değiştiriyor. "Ne güzel, deploy platformum kendi halinde çalışıyor" duygusu yerini "harika, düzenli olarak başında durmam gereken bir sistem daha edindim" hissine bırakıyor.
+
+Coolify ile ilgili en büyük endişem muhtemelen bu. Kurulum ya da kullanılabilirlik değil, süregelen bakım riski.
+
+## Yine de her şeyin kontrolünü ona vermedim
+
+Bazı servislerde ise kontrolü Coolify'a bırakmak yerine kendi container'ımı doğrudan çalıştırmayı tercih ettim.
+
+Bunun en net örneği merkezi Postgres sunucum. Coolify bunu çalıştıramaz diye değil; bu kadar merkezi ve ortak kullanılan bir servisin üzerine fazladan bir soyutlama katmanı koymak istemedim. Böyle bir bileşende ağ güvenliği sertleştirmesi, volume'ların nasıl bağlanıp yönetildiği ve yedeklerin nasıl alınıp doğrulandığı konusunda kendi kurallarımın geçerli olmasını istiyorum. Platform bunu yapabilse bile bazı altyapı parçaları tamamen devretmek için fazla kritik hissettiriyor.
+
+Bu bence önemli bir ayrım. Coolify uygulama deploy'u konusunda harika olabilir, ama yığınınızdaki her kritik servisin sahibi olmak zorunda değil.
+
+Açıkçası her şeyi ona yönettirmek istemeseniz bile Coolify'ın hala çok iyi bir tercih olduğunu düşünüyorum. Aynı Docker temeli üzerinde kendi container'larınızı ve farklı yönetmek istediğiniz parçalar için ayrı araçları rahatça çalıştırabiliyorsunuz. Coolify önünüze taş koymuyor ya da bütün sunucuyu kendine kilitlemiyor. Bu hibrit kullanım bende baya iyi çalıştı ve şunu akılda tutmakta fayda var: Coolify her tekil senaryonun tek cevabı olmadan da son derece faydalı olabiliyor.
+
+## Gözlemlenebilirlik idare eder, ama sadece o kadar
+
+Coolify'ın gözlemlenebilirlik (observability) tarafı bence orta karar. Kötü değil, harika da değil; tam anlamıyla idare eder seviyede.
+
+Bu seviye, sistemde gerçekte neler olup bittiğini detaylı görmek isteyene kadar yetiyor. Ben bunu kurduktan neredeyse hemen sonra fark ettim. İlk refleksim etrafına düzgün bir izleme (monitoring), log toplama ve analiz hattı kurmak oldu.
+
+Yani evet, Coolify size kullanılabilir bir operasyon ekranı ve log yönlendirme (log drain) imkanı veriyor. Ama sağlam ve şeffaf bir görünürlük istiyorsanız yanına muhtemelen başka araçlar da koymanız gerekecek. Bunu illa Coolify'ın bir eksikliği olarak görmüyorum; deploy kolaylığı ile derin gözlemlenebilirlik zaten aynı şey değil.
+
+## Sonuçta nereye vardım?
+
+Coolify'ı hala seviyorum ve kullanıyorum.
+
+Modern, Git dostu ve gerçekten kullanması keyifli bir self-hosted deploy platformuna ulaşmanın en kolay yollarından biri olduğunu düşünüyorum. Kurulumu rahat, GitOps akışı pürüzsüz ve container yönetim tarafı ciddi anlamda güçlü.
+
+Ama olayı fazla romantikleştirmemek de lazım. Güncelleme temposu gerçek bir yük. Bazı kritik container'ları hala kendim yönetmeyi tercih ediyorum. Gözlemlenebilirlik tarafı ise başlamak için yeterli ama orada durmak için değil.
+
+Kısacası bende bıraktığı tablo şöyle: Coolify etkileyici, faydalı ve denemeye kesinlikle değer. Sadece onu "bir kere kur ve sonsuza kadar unut" tipi bir altyapı olarak görmüyorum. Daha çok "kolayca kur, hızlıca faydasını gör, ama gözünü de üzerinden ayırma" kategorisinde duruyor.
