@@ -1,0 +1,89 @@
+---
+title: "Bültenleri AI ile Özetleyip Slack'e Gönderen Açık Kaynak Bir Araç Yaptım"
+description: "Çok fazla bülten ve blog mail'i mi birikiyor? Hepsini takip edip AI ile özetleyen ve günlük özeti doğrudan Slack'e gönderen self-hosted bir araç geliştirdim."
+date: 2025-11-11
+slug: "bultenleri-ai-ile-ozetleyip-slacke-gonderen-acik-kaynak-bir-arac-yaptim"
+tags: ["açık kaynak", "ai", "slack", "rss", "nodejs", "docker", "yan-proje"]
+lang: "tr"
+---
+
+import ImageZoom from "@components/ImageZoom.astro";
+
+Son zamanlarda iyice kontrolden çıkan bir problemden bahsetmek istiyorum: içerik yüklenmesi.
+
+AI FOMO beni baya vurdu. Podcast'ler, bültenler, teknik bloglar derken her şeye abone oldum. Her sabah gelen kutusu, tarayıcı sekmeleri ve farklı blog siteleri arasında koşturup gündemi yakalamaya çalışıyorum. Takip etmesi ve okuması artık altından kalkılmaz bir hale geldi. Gerçekten okumaya değer olanları ayıklayana kadar sabahımın yarısı gidiyor. İşim yoğun olup bir iki gün bakamadığımda ise önümde kocaman bir içerik dağı birikiyor ve resmen stres kaynağına dönüşüyor.
+
+Tanıdık geldi mi?
+
+Bunu çözmek için kendime bir araç yazdım. Her şeyi takip eden, yeni gelen içerikleri AI ile özetleyen ve sabahları bana Slack üzerinden derli toplu bir özet atan self-hosted bir bülten ve blog toplayıcı. Sabah tek bir mesaj, ilgilendiğim her şey içinde.
+
+Adı [Newsletter & Blog Digester](https://github.com/mfyz/newsletter-blog-digester) ve açık kaynak olarak paylaşıyorum. Çoğunlukla vibe coding ile ama teknoloji tercihleri konusunda baya net fikirlerle geliştirdim.
+
+## Nasıl Çalışıyor?
+
+Tek bir Docker container içinde çalışan basit bir web uygulaması. Ayarladığınız web sitelerini ve bültenleri belirli aralıklarla kontrol ediyor. Yeni bir içerik bulduğunda yazıları çekiyor, özetleme için OpenAI'a ya da yerelde çalışan Ollama'ya gönderiyor ve özeti Slack'e iletiyor. Tamamen çevrimdışı çalışabiliyor, hafif ve self-hosted.
+
+Sitenin yapısına göre üç farklı içerik çekme yöntemi var:
+
+- **RSS beslemeleri:** Standart feed ayrıştırma
+- **CSS selector'ları:** Başlık, link, tarih ve içeriği çekmek için selector kuralları tanımlama (Bonus: selector'ları AI'a yazdırabiliyorsunuz)
+- **LLM ile çıkarma (extraction):** Karmaşık sayfalarda HTML'i çekip yeni ne var diye bir LLM'e sorma (şaşırtıcı derecede işe yarıyor ama küçük bülten içeriklerinde verimli, aksi halde büyük context window'lu modeller gerekiyor)
+
+<ImageZoom
+  src="/images/blog/2025/newsletter-digester/4-site-configuration.jpg"
+  alt="CSS selector ve LLM ile içerik çekme seçeneklerini gösteren site yapılandırma arayüzü"
+  width={2400}
+  height={1530}
+/>
+
+Web arayüzünde aracın bulduğu her şey listeleniyor. Kartları açıp özetleri okuyabiliyor, isterseniz tam içeriğe bakabiliyorsunuz. Okundu diye işaretleyebiliyor, önemli olanları bayraklayabiliyor ya da ilgilenmediklerinizi silebiliyorsunuz.
+
+<ImageZoom
+  src="/images/blog/2025/newsletter-digester/1-posts.jpg"
+  alt="Çekilen tüm blog yazılarını açılabilir kartlar halinde gösteren yazılar görünümü"
+  width={2400}
+  height={1530}
+/>
+
+Ama asıl kazanım Slack entegrasyonu. Kontrol etmem gereken bir uygulama daha açmak yerine özet zaten sürekli bulunduğum yere geliyor. Her sabah yeni ne varsa tek mesajda önümde: başlıklar, AI özetleri ve yazının tamamına giden linkler. Çoklu kanal desteği sayesinde teknik içerikleri `#tech` kanalına, kişisel okumaları `#reading` kanalına yönlendirebiliyorum.
+
+<ImageZoom
+  src="/images/blog/2025/newsletter-digester/2-post-detail-and-actions.jpg"
+  alt="Okundu işaretleme, bayraklama ve silme aksiyonlarıyla yazı detay görünümü"
+  width={2400}
+  height={1530}
+/>
+
+## Teknoloji Tercihleri
+
+Stack'i bilerek sade ve hafif tuttum. Node.js ile Fastify, SQLite (`better-sqlite3`), CDN üzerinden Preact + HTM. Build adımı yok, ORM yok; düz SQL ve saf JavaScript. Her şey tek bir Docker container'ında çalışıyor.
+
+**Neden bu seçimler?**
+
+Tüm frontend 5KB'ın altında. Preact (3KB) ve HTM (1KB) doğrudan CDN'den yükleniyor. Webpack yok, babel yok, build pipeline yok. Kodu düzenle, tarayıcıyı yenile. Bu kadar.
+
+**Bağımlılık şişkinliği yok:** Preact ve HTM CDN'den (`esm.sh`) geliyor. `better-sqlite3` senkron çalışıyor, yani kodu karıştıran promise kalabalığı yok. Kod formatlama için kullandığım `dprint` bir Rust binary'si; sıfır npm bağımlılığı ve Prettier'dan 10 ila 100 kat daha hızlı.
+
+**Tek container:** Her şey tek bir Docker container'ında. Ayrı veritabanı container'ı, orkestrasyon, service discovery falan yok. Sadece `docker compose up` diyorsunuz ve ayağa kalkıyor. SQLite dosyası volume olarak mount ediliyor, geliştirme modunda da değişikliklerde otomatik yenileniyor.
+
+**Ollama veya OpenAI:** Ben `gemma:4b` modeliyle Ollama kullanıyorum. Hızlı çalışıyor, fazla kaynak harcamıyor ve kaynak sitelerden içerik çekmek dışında her şeyi yerelde tutuyor. Bulut tabanlı özetleme tercih ederseniz OpenAI API'sini de kullanabiliyorsunuz.
+
+## Neler Daha İyi Olabilir?
+
+Özetleme prompt'ları şimdilik baya basit. Genel özetler üretiyorum ama aslında yapılandırılmış bilgi çıkarmak (öne çıkan teknolojiler, çözülen problem, zorluk seviyesi gibi) filtrelemeyi çok daha faydalı hale getirir.
+
+İleride ikinci bir AI geçişiyle "ilgi puanlaması" (relevance scoring) eklemeyi düşünüyorum. Neyle daha çok ilgilendiğimi, neleri görmek istemediğimi serbest metin olarak tarif edip özeti puanlama sistemine göre oluşturmak istiyorum. Böylece sadece gerçekten işime yarayan içerikler önüme düşer.
+
+Etiket bazlı yönlendirme de daha akıllı olur. Şu an hangi sitenin hangi Slack kanalına gideceğini elle ayarlıyorsunuz. AI tarafından çıkarılan etiketlerle otomatik yönlendirme çok daha esnek çalışır.
+
+E-posta ile gönderim de bir seçenek tabii. Ama açıkçası gelen kutuma daha fazla mail düşmesini istemiyorum, dolayısıyla Slack benim için çok daha iyi çalışıyor.
+
+## Denemek İsterseniz
+
+Kodlar GitHub'da: [github.com/mfyz/newsletter-blog-digester](https://github.com/mfyz/newsletter-blog-digester)
+
+Kurulumu basit: repoyu klonlayın, `docker compose up -d` çalıştırın, `http://localhost:5566` adresini açın, takip edeceğiniz siteleri ve Slack webhook'unuzu girin. Hepsi bu.
+
+Bu araç içerik tüketme alışkanlığımı gerçekten değiştirdi. Sabah rutinim 30 dakikalık sekme yönetiminden çıkıp özetlere göz atıp sadece önemli olanlara tıkladığım 5 dakikalık bir işe döndü. Pasif bir şekilde her şeyi taramaya çalışmak yerine içerikleri baştan süzebiliyorum.
+
+Beni ve işimi ilgilendiren içeriklerden çok daha hızlı geçebildiğim için sektör haberlerini ve gördüğüm güzel şeyleri ekibimle daha düzenli ve sık paylaşmaya başladım. Bu da ekip içinde ürün ve mühendislik sohbetlerini baya canlandırıyor. Meğer içeriklerin altında boğulmayınca iyi parçaları paylaşmaya da gerçekten vaktiniz kalıyormuş.
