@@ -1,0 +1,89 @@
+---
+title: "Markdown ile Blog Yazmak Yazma Sıklığımı Nasıl Değiştirdi?"
+description: "Markdown'ın akıcılığı, karmaşık WordPress iş akışlarından cihazlar arası ve yapay zeka destekli sorunsuz içerik üretimine geçerek yazma sıklığımı nasıl değiştirdi."
+slug: "markdown-ile-blog-yazmak-yazma-sikligimi-nasil-degistirdi"
+date: "2025-10-08"
+tags: ["markdown", "blogging", "verimlilik", "yazma", "astro"]
+lang: "tr"
+---
+
+import ImageZoom from "@components/ImageZoom.astro";
+
+Markdown, özellikle blog tarafında yazmayla olan ilişkimi kesinlikle iyileştirdi. Bu yılın başında [bloğumu WordPress'ten Astro'ya taşıdığımdan](/blogumu-wordpress-ten-astroya-tasidim/) beri yıllardır olmadığı kadar düzenli yazıyorum.
+
+Aradaki fark baya belirgin. Nelerin değiştiğini biraz açayım.
+
+## Markdown'ın Akıcılığı
+
+Markdown'da yazarken insanın eli hiç durmuyor. Yazmakla biçimlendirmek arasında kafa değiştirmek gerekmiyor. Hangi aracı kullanırsam kullanayım en sık kullandığım üç biçimlendirme var: başlıklar (`#`), listeler (`-`) ve kod blokları (<code>`</code>). Bunların hepsi basit karakterler, dolayısıyla sadece yazmaya devam ediyorum. Düğme yok, tıklama yok, kısayol ezberlemek yok. Beynim "yazma modu" ile "biçimlendirme modu" arasında gidip gelmek zorunda kalmıyor.
+
+MDX kullanmaya başlayınca bu iş daha da güçlendi. Artık düz markdown ile özel Astro component'lerini rahatça karıştırabiliyorum:
+
+```markdown
+## Güzel detaylar
+
+- Bu bildiğiniz normal markdown metni.
+- Sadece tireyle başlayan satırlar.
+
+<YouTube id="dQw4w9WgXcQ" />
+
+Sonra tekrar **markdown** ile devam.
+```
+
+## Açık Kaynak Olmasının Avantajı
+
+Yazma tarafında önümü açan bir diğer şey de [bloğumu açık kaynak yapmam](/mfyz-com-artik-acik-kaynak-kodlu-giscus-yorumlar/) oldu. Beklediğimden çok daha faydalı çıktı. Tüm kod tabanı açık olunca teknik bir konuyu anlatırken doğrudan gerçek kodu gösterebiliyorum. Bir şeyin nasıl çalıştığını açıklarken direkt kaynak koduna link verebiliyorum. Bloğu tasarlamak için yazdığım katman, içerik ve geri kalan her şey zaten herkesin okuyacağı şekilde hazırlanmışken kaynak kodunu neden paylaşmayayım ki?
+
+Asıl kazanç ise yazma deneyiminin kendisini sürekli geliştirebilmek. Yazılar için yeni bir component mi lazım, hemen kodluyorum. Daha iyi syntax highlighting mi istiyorum, hallediyorum. Farklı sayfa düzenleri denemek mi istiyorum, çok kolay. Üstelik yaptığım bu işlerin çoğu sonunda yeni bir blog yazısı konusuna dönüşüyor. Eskiden bunları yapmıyordum değil, 20 yıldır bu blogda zaten uğraşıyorum ama hiçbir zaman bu kadar pratik ve şeffaf olmamıştı.
+
+## Daha Düzenli Yazmak
+
+Farkın gerçekte nasıl göründüğünü göstereyim. Mevcut ve sıradaki yazıları planlamak için kendime bir içerik takvimi yapmıştım. Merak edip İngilizce olarak en düzenli yazdığım dönem olan 2022'ye kadar geriye gittim ve Astro'ya geçişten sonraki 2025 aylarıyla yan yana koydum. 2022 içerik takvimim böyle görünüyordu:
+
+<ImageZoom
+  src="/images/blog/2025/writing-more-frequently-in-markdown/posts-in-2022.jpeg"
+  alt="2022 yılında seyrek yayınlanan blog yazılarını gösteren içerik takvimi"
+/>
+
+2025 ise böyle:
+
+<ImageZoom
+  src="/images/blog/2025/writing-more-frequently-in-markdown/posts-in-2025.jpeg"
+  alt="2025 yılında çok daha düzenli yayınlanan blog yazılarını gösteren içerik takvimi"
+/>
+
+Fark ortada. Hem daha fazla yazı var hem de yayın ritmi çok daha düzenli. Aradaki sürtünme resmen ortadan kalktı.
+
+## Markdown Her Yerde Çalışıyor, Ben de Her Yerden Yazıyorum
+
+Belki de en büyük kazanç bu. Markdown evrensel bir format. Bir yazıya iPhone'da (Textastic) ya da seyahatteyken iPad'de başlayıp ertesi gün MacBook'ta (VSCode veya Windsurf) tamamlayabiliyorum.
+
+Eskiden de telefonda sürekli taslak yazardım ama bunları WordPress'e aktarmak başlı başına bir işti. Kopyala, yapıştır, biçimi düzelt, garip boşlukları temizle, başlıkları tek tek ayarla derken bütün hevesim kaçıyordu.
+
+Şimdi elimde hangi cihaz varsa yazının tamamını markdown olarak yazıyorum. Dosya iCloud üzerinden senkronize oluyor, yayınlamaya hazır olduğumda da doğrudan blog klasörüne taşıyorum. Sıfır dönüştürme derdi.
+
+Hatta mobil deneyim bazı açılardan daha bile rahat. Bear ya da Obsidian gibi sade metin uygulamalarında yazmak, herhangi bir web arayüzünden çok daha hızlı hissettiriyor.
+
+## Yapay Zeka Markdown'ı Çok Seviyor
+
+İşin iyice ilginçleştiği yer burası. Yapay zeka araçları markdown ile **inanılmaz** uyumlu çalışıyor. Aklımdakileri hiç süzmeden Claude'a döküp düzenlemesini istediğimde, elime tertemiz yapılandırılmış bir markdown metni geliyor.
+
+Şu anki yazma akışım şöyle:
+
+1. Fikirleri bir markdown dosyasına ham haliyle döküyorum
+2. Yapay zeka araçlarından bölümleri düzenleyip genişletmesini istiyorum
+3. Yapıyı elden geçirip düzeltiyorum
+4. Gereken yerlere component'leri ekliyorum
+5. Yayınlıyorum
+
+Bu yöntem yazma hızımı fark edilir şekilde artırdı. Organizasyon ve yapı kurma tarafındaki ağır işi yapay zeka üstleniyor, ben de paylaşmak istediğim asıl fikir ve deneyimlere odaklanıyorum.
+
+## Bileşik Etki
+
+Tüm bu küçük iyileştirmeler birleşince kartopu gibi büyüyor. Sürtünme azalınca daha çok yazıyorum. Daha çok yazdıkça bu işte daha iyi oluyorum. Daha iyi oldukça daha çok keyif alıyorum. Gerisini tahmin edersiniz.
+
+"Aklıma bir fikir geldi" ile "yazıyı yayınladım" arasındaki teknik bariyer neredeyse tamamen kalktı. Bütün farkı yaratan da bu oldu.
+
+Hala geleneksel blog platformlarıyla boğuşuyorsanız, markdown ve dosya tabanlı bir yapıya geçmeyi ciddiyetle değerlendirin derim. Benim favorim [Astro](https://astro.build). İlk kurulumda biraz emek istiyor ama uzun vadede yazma alışkanlığınıza katkısı çok büyük.
+
+Araçlar aradan çekilince düşünceler çok daha rahat akıyor.
