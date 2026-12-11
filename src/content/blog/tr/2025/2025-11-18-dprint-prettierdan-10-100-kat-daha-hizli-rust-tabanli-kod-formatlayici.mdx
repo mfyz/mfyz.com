@@ -1,0 +1,189 @@
+---
+title: "dprint: Prettier'dan 10-100 Kat Daha Hızlı Rust Tabanlı Kod Formatlayıcı"
+description: "Prettier büyük projelerde yavaşlıyor ve yanında megabaytlarca bağımlılık getiriyor. Rust ile yazılmış dprint ise sıfır npm bağımlılığıyla 10-100 kat daha hızlı çalışıyor. Neden geçtiğimi anlattım."
+date: 2025-11-18
+slug: "dprint-prettierdan-10-100-kat-daha-hizli-rust-tabanli-kod-formatlayici"
+tags: ["araclar", "rust", "prettier", "formatlama", "performans", "devtools"]
+lang: "tr"
+---
+
+Biraz kod formatlayıcılardan konuşmak istiyorum. Prettier yıllardır standart haline geldi, neredeyse her projede var. Ama kabul edelim, aynı zamanda yavaş ve yanında bir sürü bağımlılık sürüklüyor.
+
+Son projemde dprint'e geçtim ve açıkçası geri dönmeyi hiç düşünmüyorum. 10-100 kat daha hızlı çalışıyor, sıfır npm bağımlılığı var ve çıkardığı kod formatı Prettier ile neredeyse birebir aynı.
+
+## Prettier ile Yaşanan Sorun
+
+Yanlış anlaşılmasın, Prettier harika bir araç. Otomatik kod formatlama işini hayatımıza soktu ve kod yazma alışkanlığımızı değiştirdi. Noktalı virgül mü koyalım, süslü parantez alt satırda mı olsun tartışmaları bitti. Kaydederken formatla ve geç.
+
+Ama proje büyüdükçe Prettier'ın can sıkan tarafları ortaya çıkıyor:
+
+- **Yavaşlık:** Büyük kod tabanlarında formatlama saniyeler sürüyor. Her kayıtta veya pre-commit hook'larında çalışınca bu bekleme süresi baya birikiyor.
+- **Bağımlılık yükü:** Prettier yanında yaklaşık 20MB npm bağımlılığı indiriyor. Altı üstü kod formatlayan bir araç için fazla ağır.
+- **Sadece Node ortamı:** JavaScript tabanlı olduğu için Node'a ihtiyaç duyuyor. Node olmayan ortamlarda ekstra kurulum yapmadan kullanamıyorsunuz.
+
+Küçük projelerde bunların hiçbiri göze batmıyor. Ama yüzlerce dosyayı formatlarken ya da CI/CD süreçlerinde sürekli çalıştırırken bu yavaşlık resmen eziyete dönüşüyor.
+
+## dprint ile Tanışma
+
+dprint, Rust ile yazılmış bir kod formatlayıcı. Doğrudan native binary olarak derleniyor. Yani ortada npm bağımlılığı yok, tek başına çalışan bir çalıştırılabilir dosya var.
+
+Hız farkı gerçekten şaşırtıcı. Newsletter digester projemi Prettier ile formatlamak 2-3 saniye sürüyordu. dprint aynı işi 50-100ms içinde bitiriyor. Bu da 20-60 kat arası bir hız artışı demek.
+
+Daha büyük projelerde aradaki makas iyice açılıyor. Prettier'ın 10 saniyeden uzun sürede geçtiği projelerde dprint'in 200ms altında bittiğini gördüm.
+
+## Sıfır Bağımlılık
+
+Benim en çok hoşuma giden tarafı bu oldu. dprint sadece tek bir standalone binary indiriyor. `node_modules` şişmesi yok, yönetmeniz gereken bir bağımlılık ağacı yok.
+
+`package.json` dosyanız tertemiz kalıyor:
+
+```json
+{
+  "devDependencies": {
+    "dprint": "^0.45.0"
+  }
+}
+```
+
+Prettier'ın onlarca dolaylı bağımlılık çektiğini düşününce fark ortada. dprint tarafında tek bir ~15MB'lık binary geliyor ve direkt çalışıyor.
+
+## Kurulumu Baya Basit
+
+Önce paketi ekliyoruz:
+
+```bash
+npm install -D dprint
+```
+
+Sonra projenin kök dizinine bir `dprint.json` dosyası koyuyoruz:
+
+```json
+{
+  "incremental": true,
+  "javascript": {
+    "quoteStyle": "single",
+    "semiColons": "always",
+    "lineWidth": 100,
+    "indentWidth": 2
+  },
+  "json": {
+    "indentWidth": 2
+  },
+  "includes": ["src/**/*.js", "*.{json,md}"],
+  "excludes": ["node_modules", "dist"],
+  "plugins": [
+    "https://plugins.dprint.dev/json-0.19.2.wasm",
+    "https://plugins.dprint.dev/markdown-0.16.3.wasm"
+  ]
+}
+```
+
+`package.json` içine de iki script ekledik mi tamam:
+
+```json
+{
+  "scripts": {
+    "format": "dprint fmt",
+    "format:check": "dprint check"
+  }
+}
+```
+
+Bu kadar. `npm run format` dediğinizde işlem bitiyor.
+
+## Gerçek Proje Ölçümleri
+
+Newsletter digester projemden aldığım gerçek değerler şöyle:
+
+**Prettier:**
+
+- Tüm dosyaları formatlama: ~2.3 saniye
+- Bağımlılıklar: `node_modules` içinde 20MB+
+- İlk çalıştırma (cache yokken): ~3 saniye
+
+**dprint:**
+
+- Tüm dosyaları formatlama: ~75ms
+- Bağımlılıklar: 0 (15MB binary)
+- İlk çalıştırma (cache yokken): ~95ms
+
+Farkı ilk anda hissediyorsunuz. Dosyayı kaydettiğinizde Prettier'ın o kısa düşünme anı kayboluyor, formatlama anında gerçekleşiyor.
+
+## Pre-commit Hook'larında Büyük Fark
+
+Bu hız özellikle pre-commit hook'larında kendini gösteriyor. Prettier kullanırken staged dosyaların formatlanması 1-2 saniye alabiliyordu. Felaket değil ama her commit'te o beklemeyi hissediyorsunuz.
+
+dprint ile tüm pre-commit süreci (formatlama artı testler) bir saniyenin altında tamamlanıyor. Formatlamanın kendisi ~100ms sürdüğü için varlığını fark etmiyorsunuz bile.
+
+Benim pre-commit ayarım şöyle:
+
+```json
+{
+  "scripts": {
+    "pre-commit": "dprint fmt && npm test"
+  }
+}
+```
+
+Bunu Husky ile çalıştırıyorum:
+
+```bash
+#!/usr/bin/env sh
+npm run pre-commit
+```
+
+Toplam süre ~600ms civarında (100ms formatlama + 500ms testler). Commit atmak resmen anlık hale geliyor.
+
+## Format Kalitesi Nasıl?
+
+Çıktı kalitesi Prettier ile neredeyse birebir aynı. Tüm projemin çıktılarını karşılaştırdım ve kayda değer tek bir fark bile görmedim.
+
+dprint de aynı felsefeyle çalışıyor: kuralları net, tutarlı ve minimum ayar istiyor. Prettier'dan alıştığınız temiz, okunaklı kodu aynen üretiyor.
+
+## Peki Biome?
+
+Biome da Rust ile yazılmış, çok hızlı bir formatlayıcı (aynı zamanda linter). Gayet başarılı bir araç ve kesinlikle göz atmaya değer.
+
+Benim dprint'i seçme nedenlerim şunlar oldu:
+
+- Ayar dosyası daha sade
+- Sadece formatlama işine odaklanıyor (linting için zaten ESLint kullanıyorum)
+- Binary boyutu biraz daha küçük
+- Oturmuş bir eklenti ekosistemi var
+
+Eğer hem formatlayıcı hem linter tek bir araçta olsun istiyorsanız Biome harika bir seçenek. Sadece tek bir işi çok hızlı yapan odaklı bir formatlayıcı arıyorsanız dprint daha iyi oturuyor.
+
+## Editör Entegrasyonu
+
+VS Code için resmi dprint eklentisi var. Kurduktan sonra `.vscode/settings.json` dosyanıza şunu eklemeniz yeterli:
+
+```json
+{
+  "editor.defaultFormatter": "dprint.dprint",
+  "editor.formatOnSave": true
+}
+```
+
+Bunun dışında WebStorm, Vim, Neovim ve Sublime için de entegrasyonlar mevcut. Kaydederken otomatik formatlama hepsinde sorunsuz çalışıyor.
+
+## Geçmeye Değer mi?
+
+Küçük projelerde Prettier kullanıyorsanız ve hızı sizi rahatsız etmiyorsa değiştirmeye gerek yok. Ekosistemi oturmuş, desteği her yerde var.
+
+Ama şu durumlardan biri sizin için geçerliyse dprint'e geçmeyi düşünebilirsiniz:
+
+- Prettier'ın yavaş kaldığı büyük bir kod tabanınız varsa
+- CI/CD aşamalarında formatlama çalıştırıp build sürelerini kısaltmak istiyorsanız
+- npm bağımlılıklarını minimumda tutmaya çalışıyorsanız
+- Pre-commit hook hızı sizin için önemliyse
+- Her milisaniyenin fark yarattığı bir geliştirme akışınız varsa
+
+Benim için sadece hız farkı bile geçmeye yetti. 2-3 saniyeden 100ms'nin altına inince kod formatlama görünmez bir adıma dönüşüyor. Olması gereken de bu.
+
+## Kendiniz Deneyin
+
+dprint kullandığım newsletter digester projesinin kaynak kodu GitHub'da duruyor: [github.com/mfyz/newsletter-blog-digester](https://github.com/mfyz/newsletter-blog-digester)
+
+Repoyu klonlayıp `npm install` ve ardından `npm run format` çalıştırırsanız aradaki hız farkını hemen göreceksiniz.
+
+dprint hız ile kalite arasında seçim yapmak zorunda olmadığımızı güzel kanıtladı. İyi tasarlanmış bir Rust binary'si ikisini birden verebiliyor.
