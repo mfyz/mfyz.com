@@ -1,0 +1,78 @@
+---
+title: "plan.md'nin Gücü: Kod Yazmadan Önce AI ile Neden Saatlerce Plan Yapıyorum?"
+description: "Kod yazmaya başlamadan önce yapay zeka ajanlarıyla saatlerce detaylı plan.md dosyaları hazırlama alışkanlığım ve bu başlangıç yatırımının ileride neden büyük zaman kazandırdığı."
+date: 2026-01-13
+slug: "plan-md-gucu-kod-yazmadan-once-ai-ile-saatlerce-planlama"
+tags: ["yapay-zeka", "planlama", "yazilim-gelistirme", "llm"]
+lang: "tr"
+social_post: |
+  AI ajanlarla kod yazarken en güvendiğim yöntem: tek satır kod yazmadan önce saatlerce plan.md hazırlamak.
+
+  Teknoloji araştırması, kararlar, fazlar hepsi başta netleşiyor. Başta yavaş geliyor ama sonra baya zaman kazandırıyor.
+---
+
+Yapay zeka ajanlarıyla kod yazarken en güvendiğim tarif şu: tek bir satır kod yazmadan önce `plan.md` dosyasına ciddi zaman ayırmak.
+
+Bahsettiğim şey klasik "kodlamadan önce birkaç not al" tavsiyesi değil. Projenin boyutuna göre saatler (bazen günler) boyunca yapay zeka ajanlarıyla birlikte çalışıp, projenin kalıcı bağlamına dönüşecek kapsamlı ve detaylı bir `plan.md` dosyası oluşturmaktan bahsediyorum.
+
+Yapay zeka ajanlarıyla çalışırken en büyük zorluk, proje büyüdükçe onları rotada tutabilmek. Ajanlar ilk fırsatta doğrudan kod yazmaya atlamak istiyor. Benim rolüm onları biraz frenlemek; araştırma yaptırmak, alternatifleri karşılaştırmak, kritik kararları birlikte verip belgelemek ve plan bütüncül bir hale gelene kadar üzerinde iterasyon yapmak.
+
+## plan.md Dosyasını Neden Yapay Zeka Ajanlarıyla Hazırlıyorum?
+
+Yeni bir projeye başlarken Claude'u ya da başka bir AI ajanını (Windsurf, Cursor gibi) açıp proje üzerine derin bir sohbete giriyorum. Teknoloji tercihlerini, ticari bir fikirse rakipleri, mevcut çözümleri, açık kaynak alternatifleri, mimari kararları, edge case'leri ve uygulama detaylarını masaya yatırıyoruz.
+
+Ağır işi ajan üstleniyor: çözümleri araştırıyor, framework'leri kıyaslıyor, artıları eksileri çıkarıyor ve kararları dokümante ediyor. Ben de sohbeti yönlendiriyorum, sorular soruyorum, varsayımları zorluyorum ve son kararları veriyorum. Çıktı olarak her şeyi derli toplu tutan detaylı bir `plan.md` dosyası oluşuyor.
+
+Bu süreç bana şunları kazandırıyor:
+
+**Teknoloji Araştırması:** Ajan farklı seçenekleri yan yana koyuyor. Fastify mı kullanalım Express mi? SQLite mı PostgreSQL mi? Preact mi React mi? Artıları, eksileri ve neden o seçimi yaptığımızı tek tek yazıyoruz.
+
+**Mimari Kararlar:** Proje nasıl organize edilecek? Hangi klasör nereye gidecek? Hangi pattern'ler mantıklı? Plan sadece yapıyı değil, o yapının arkasındaki gerekçeyi de kaydediyor.
+
+**Uygulama Detayları:** Veritabanı şemaları, API endpoint'leri, bileşen hiyerarşisi ve dosya organizasyonu. Hepsi daha ilk kodu yazmadan netleşiyor.
+
+**Edge Case'ler ve Olası Tuzaklar:** Yapay zeka; hata senaryoları, error handling ve temizlik stratejileri gibi kod yazarken gözden kaçabilecek detayları önceden düşünmeme yardım ediyor.
+
+**Değerlendirilen Alternatifler:** Aylar sonra kendi kendime "Biz neden X yerine bunu seçtik?" diye sorduğumda cevap planda duruyor. X'i de düşündük, şu sebeplerle seçmedik.
+
+Plan içime sindiğinde süreci genelde fazlara bölünmüş bir uygulama planı isteyerek bitiriyorum. Her faz belirli bir alana odaklanıyor (ya bir özellik ya da diğerlerinden önce bitmesi gereken teknik bir altyapı). Ardından her fazın altına bir yapılacaklar listesi çıkarttırıyorum. Fazları ve maddeleri numaralandırmasını özellikle isterim. Örneğin "Faz 2: Drizzle Kurulumu ve İlk Veritabanı Şeması" altında "Todo 2.1: Drizzle config dosyasını oluştur", "Todo 2.2: İlk veritabanı şemasını oluştur (config, users, sites)" şeklinde ilerler.
+
+Bu yapı sayesinde ajanı adım adım ilerletebiliyorum ve kontrol bende kalıyor. "Faz 2'yi yeni unit testleriyle birlikte uygula" demek çok daha temiz sonuç veriyor.
+
+## Yakın Zamandan Bir Örnek: Newsletter Digester
+
+Yakın zamanda [newsletter-blog-digester](https://github.com/mfyz/newsletter-blog-digester) adında bir araç geliştirdim. Web sitelerini ve blogları takip edip yazıları yapay zeka ile özetliyor, sonra özetleri Slack'e gönderiyor. Tek satır kod yazmadan önce Claude ile saatlerce ilk plan üzerinde çalıştım.
+
+Ortaya çıkan uzun markdown dosyası şu başlıkları kapsıyordu:
+
+- **Teknoloji Yığını:** Neden Fastify? Neden SQLite? Neden build sistemi olmadan Preact? Her tercih gerekçesiyle birlikte yazılıydı.
+- **Üç Farklı İçerik Çekme Yöntemi:** RSS feed'leri, CSS selector tabanlı HTML parsing ve LLM tabanlı çıkarım. Plan her birinin hızını, maliyetini, güvenilirliğini ve kullanım alanını kıyaslıyordu.
+- **Veritabanı Şeması:** Mükerrer kayıtları önlemek için composite unique constraint'ler, foreign key'ler ve temizlik stratejileriyle eksiksiz tablo tanımları.
+- **API Yapısı:** Request ve response formatlarıyla birlikte dokümante edilmiş tüm endpoint'ler (sites, posts, config, logs, cron).
+- **Frontend Mimarisi:** CDN üzerinden Preact + HTM kullanan build'siz yaklaşım, dosya yapısı ve bileşen kırılımı.
+- **Görsel Açıklamalar:** Arayüz düzenini gösteren ASCII diyagramlar, iş akışı için Mermaid diyagramları ve kod yapısı ağaçları. Karmaşık bir mimariyi tek bakışta anlamayı baya kolaylaştırıyor.
+
+En güzel tarafı şu: plan sadece NE seçtiğimizi değil, her yaklaşımı NEDEN seçtiğimizi de kayıt altına almıştı.
+
+Örneğin planda arayüz düzenini gösteren ASCII diyagramların yanında şu şekilde test framework karşılaştırma tabloları da yer alıyordu:
+
+```
+| Framework      | Size   | Speed            | Features                       |
+| -------------- | ------ | ---------------- | ------------------------------ |
+| uvu (chosen)   | 5KB    | ★★★★ Fastest     | Minimal, fast                  |
+| Vitest         | 10MB   | ★★★ Fast         | Full-featured, watch, coverage |
+| Node.js test   | 0KB    | ★★★★★★ Very fast | Basic, native                  |
+| Jest           | 30MB   | ★ Slow           | Full-featured, heavy           |
+```
+
+Kodlamaya geçtiğimde kararları tekrar tekrar sorgulayarak vakit kaybetmedim. Tüm dengeler planda zaten kurulmuştu.
+
+> "Bir ağacı kesmek için altı saatim olsaydı, ilk dört saatini baltayı bilemekle geçirirdim." - Abraham Lincoln
+
+Plan sadece başlangıçta işe yaramıyor, zamanla projenin kalıcı beyni haline geliyor. Yeni özellik eklerken ("API'yi nasıl kurgulamıştık?"), hata ayıklarken ("Composite unique constraint'i neden koymuştuk?") ya da değişiklik yaparken ("E-posta özeti eklesek mi, bunu daha önce konuşmuş muyduk?") sürekli dönüp bakıyorum. Gereksinimler değiştiğinde önce planı güncelliyorum. Böylece yeni değişikliğin mevcut mimariye nasıl oturacağını baştan düşünmek zorunda kalıyorum.
+
+Proje büyüdükçe kök dizinde bir `plans/` klasörü açıp ilk dosyayı `initial-plan.md` olarak oraya taşıyorum. Sonrasında yeni özellikler veya refactoring işleri için daha küçük, odaklı markdown dosyaları oluşturup aynı planlama sürecini daha ufak ölçekte tekrarlıyorum. Bir özellik tamamen bittiğinde ve klasör kalabalıklaşmaya başladığında `archived/` ya da `completed/` alt klasörü açıp biten planları oraya alıyorum. Bir süre saklamakta fayda var çünkü yeni özellikler ya da refactoring işleri birbiriyle kesiştiğinde eski plana dönüp bakmak çok iş görüyor.
+
+`plan.md` projenin tek doğruluk kaynağı oluyor. Dosyalara dağılmış kod yorumlarından ya da git commit mesajlarından çok farklı. Sadece ne inşa ettiğinizi değil, neden o şekilde inşa ettiğinizi de anlatan bütünlüklü bir hikaye. İster aylar sonraki kendiniz olsun ister ekibe yeni katılan bir arkadaş, koda dalmadan önce tam bağlama ulaşabiliyor.
+
+Başta yavaş hissettiriyor ama ileride gerçekten çok büyük zaman kazandırıyor. Önceden düşünmediğim şeyler yüzünden sürekli geri dönüp baştan yazmak zorunda kalmıyorum. Kararlar planda çoktan verildiği için bana sadece iyi kod yazmaya odaklanmak kalıyor.
