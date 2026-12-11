@@ -1,0 +1,216 @@
+---
+title: "Üç Node.js Excel Kütüphanesini Test Ettim"
+description: "ExcelJS, SheetJS ve xlsx-populate kütüphanelerini test ettim. Mevcut Excel dosyalarını okuyup düzenlerken veri doğrulamalarını, çizimleri ve stilleri bozmayan sadece bir tanesi çıktı."
+date: 2026-03-24
+slug: "uc-nodejs-excel-kutuphanesini-test-ettim"
+tags: ["nodejs", "excel", "javascript", "kütüphaneler", "otomasyon"]
+lang: "tr"
+social_post: |
+  Excel dosyalarını okuyup düzenlemek için ExcelJS, SheetJS ve xlsx-populate'i test ettim. İkisi dosyayı sessizce bozdu. Kazanan kütüphanenin sadece ~1k GitHub yıldızı var, en popülerinin ise 35k. İndirme sayısı her şeyi anlatmıyor.
+---
+
+Excel çalışma kitaplarını programatik olarak güncelleyen bir otomasyon aracı yazıyordum. Kağıt üstünde baya basit görünüyor: dosyayı oku, birkaç satır değiştir, geri yaz. Ama elimdeki dosyalarda bir sürü karmaşık özellik vardı: sayfalar arası açılır listeli veri doğrulamaları (data validations), gömülü çizimler, stiller, formüller. Yani sessizce bozulmaya çok müsait şeyler.
+
+Ben de popüler üç Node.js kütüphanesini alıp bir dosya okuma, düzenleme ve geri yazma senaryosunda test ettim. Amacım hiçbir şeyi bozmadan işi kimin halledebildiğini görmekti. Açıkçası çıkan sonuçlar beni baya şaşırttı.
+
+## Test ettiğim dosyalarda neler vardı?
+
+Sonuçlara geçmeden önce uğraştığım Excel dosyalarının içeriğini özetleyeyim:
+
+- Açılır liste (dropdown) kullanan veri doğrulamaları
+- Sayfalar arası referanslar (Sheet2'deki bir açılır listenin değerlerini Sheet1'den çekmesi)
+- Stiller: yazı tipleri, renkler, kenarlıklar, dolgu desenleri
+- Çizimler: grafikler, görseller, gömülü nesneler
+- Hücre referanslı formüller
+
+Asıl zorlayan kısım veri doğrulaması oldu. Gerçek dünyadaki Excel dosyalarında sayfalar arası açılır listeler her yerde karşımıza çıkıyor. Hiyerarşik veri girişi, arama tabloları, ilişkili sayfalar arasında veri bütünlüğü sağlamak için sürekli kullanılıyorlar. Bunlar bozulduğunda kullanıcılar açılır listelerini tamamen kaybediyor ve dosya resmen kullanılmaz hale geliyor.
+
+## Test ettiğim kütüphaneler
+
+Seçtiğim üç popüler npm paketi şunlar:
+
+1. **ExcelJS** (v4.4.0): 13k+ GitHub yıldızı var, çok yaygın kullanılıyor.
+2. **SheetJS (xlsx)** (v0.18.5): En popüler Excel kütüphanesi, 35k+ yıldız.
+3. **xlsx-populate** (v1.21.0): Daha az biliniyor, 1k civarı yıldızı var ve formatı korumaya odaklanıyor.
+
+## Testi nasıl kurguladım?
+
+İçinde 6 sayfa, sayfalar arası referans içeren 7 veri doğrulama kuralı (`=Components!$A$2:$A1013` gibi), gömülü çizimler, grafikler ve çeşitli hücre stilleri barındıran bir test dosyası hazırladım.
+
+Üç farklı senaryoda deneme yaptım:
+
+1. Temel okuma/yazma: dosyayı aç, hiç dokunmadan geri kaydet.
+2. Değişiklikle okuma/yazma: yeni satır ekle, hücreleri güncelle, kaydet.
+3. Sayfalar arası doğrulama: Sheet1'e yeni bir değer ekle, Sheet2'deki açılır listede çıkıp çıkmadığına bak.
+
+Excel `.xlsx` dosyaları aslında içinde XML dosyaları barındıran birer ZIP arşivi. Dolayısıyla her testten sonra oluşan dosyaları açıp XML içeriklerini doğrudan karşılaştırdım:
+
+```bash
+unzip -d extracted/ workbook.xlsx
+# dataValidations için xl/worksheets/sheet*.xml dosyalarını karşılaştır
+# Stil koruması için xl/styles.xml dosyasını karşılaştır
+```
+
+Özellikle `<dataValidations>` bloklarına, `<drawing>` referanslarına ve `xl/styles.xml` boyutuna baktım.
+
+## Sonuçlar
+
+### ExcelJS: veri doğrulamalarını kopyalıyor
+
+ExcelJS'te veri doğrulamalarını işlerken bir sıralama hatası var. Kütüphane `C2:C1013` gibi bir aralığı okuduğunda bunu tek tek hücre adreslerine açıyor: C2, C3, C4... C1013. Sonra dosyayı geri yazarken bu adresleri alfabetik olarak sıralıyor. Alfabetik sırada `"1" < "2"` olduğu için `C10`, `C2`'den önce geliyor. Bu da çakışan aralıklar ve mükerrer doğrulama kuralları üretiyor.
+
+| Özellik             | Sonuç                          |
+|---------------------|--------------------------------|
+| Veri doğrulamaları  | ❌ Çiftlendi (7 → 14 kural)    |
+| Sayfalar arası ref. | ⚠️ Aralıklar bozuldu           |
+| Çizimler            | ❌ Kayboldu                    |
+| Stiller             | ✅ Çoğunlukla korundu          |
+
+XML karşılaştırmasına bakınca problem hemen göze çarpıyor:
+
+```xml
+<!-- Orijinal (doğru) -->
+<dataValidations>
+  <dataValidation sqref="C2:C1013">
+    <formula1>Components!$A$2:$A1013</formula1>
+  </dataValidation>
+</dataValidations>
+
+<!-- ExcelJS sonrası (bozuk) -->
+<dataValidations count="2">
+  <dataValidation sqref="C10:C1013">...</dataValidation>
+  <dataValidation sqref="C2:C1013">...</dataValidation>
+</dataValidations>
+```
+
+Yedi kural bir anda 14 oldu. Excel'in kafası karışıyor ve dosyanın davranışı tamamen bozuluyor.
+
+**Karar: Halihazırda veri doğrulaması olan Excel dosyalarında ExcelJS'ten uzak durun.**
+
+### SheetJS: neredeyse her şeyi siliyor
+
+SheetJS, npm'de açık ara en çok indirilen Excel kütüphanesi. Ama ücretsiz Community sürümü, dosyayı geri yazarken veri doğrulamalarını sessizce siliyor, stillerin çoğunu uçuruyor ve optimize edilmemiş çıktısı yüzünden dosya boyutunu 375KB şişiriyor.
+
+| Özellik             | Sonuç                              |
+|---------------------|------------------------------------|
+| Veri doğrulamaları  | ❌ Tamamen silindi (7 → 0 kural)   |
+| Sayfalar arası ref. | ❌ Kayboldu                        |
+| Çizimler            | ❌ Kayboldu                        |
+| Stiller             | ❌ Çoğu silindi (10KB → 1KB)       |
+
+Pro sürümü bu işleri daha iyi hallediyor olabilir ama bana açık kaynaklı bir çözüm lazımdı. SheetJS veri okumak veya format dönüştürmek için hala çok iyi bir araç. Sadece karmaşık dosyaları açıp düzenleyip geri kaydetmek için uygun değil.
+
+**Karar: Ücretsiz sürümü bu kullanım senaryosu için yapılmamış.**
+
+### xlsx-populate: her şeyi aynen koruyor
+
+XML çıktısı tertemiz geldi:
+
+| Özellik             | Sonuç                           |
+|---------------------|---------------------------------|
+| Veri doğrulamaları  | ✅ Birebir korundu (7 → 7)      |
+| Sayfalar arası ref. | ✅ Sağlam                       |
+| Çizimler            | ✅ Korundu                      |
+| Stiller             | ✅ Korundu                      |
+
+```xml
+<!-- Orijinal -->
+<dataValidations>
+  <dataValidation sqref="C2:C1013">
+    <formula1>Components!$A$2:$A1013</formula1>
+  </dataValidation>
+</dataValidations>
+
+<!-- xlsx-populate sonrası (birebir aynı) -->
+<dataValidations>
+  <dataValidation sqref="C2:C1013">
+    <formula1>Components!$A$2:$A1013</formula1>
+  </dataValidation>
+</dataValidations>
+```
+
+Bazı `&quot;` karakterlerinin `"` olması ve ufak boşluk farkları dışında küçük encoding değişiklikleri oldu ama bunlar dosyanın çalışmasını hiç etkilemiyor.
+
+**Karar: Mevcut dosyayı okuyup düzenleyip geri yazmak için doğru araç bu.**
+
+## Asıl test: ilişkili satır eklemek
+
+Dosyayı değiştirmeden okuyup yazabilmek işin en temel şartı. Asıl sınav, kaynak sayfaya yeni bir değer ekleyip bağlı olan açılır listede görünüp görünmediğini doğrulamaktı:
+
+```js
+const XlsxPopulate = require('xlsx-populate');
+
+async function addLinkedRows() {
+  const workbook = await XlsxPopulate.fromFileAsync('workbook.xlsx');
+
+  // Components sayfasına (açılır listenin kaynağı) yeni seçenek ekle
+  const componentsSheet = workbook.sheet('Components');
+  componentsSheet.cell('A11').value('New Component');
+
+  // Subcomponents sayfasına yeni bileşene referans veren satır ekle
+  const subcompSheet = workbook.sheet('Subcomponents');
+  subcompSheet.cell('C47').value('New Component'); // Açılır liste sütunu
+
+  await workbook.toFileAsync('modified.xlsx');
+}
+```
+
+Değiştirilmiş dosyayı Excel'de açtım. Components sayfasındaki 11. satırda yeni değer vardı. Subcomponents sayfasındaki C47 hücresinde açılır liste sorunsuz çalışıyordu ve "New Component" seçenekler arasında görünüyordu. Diğer her şey de eskisi gibi çalışmaya devam etti.
+
+## Özet karşılaştırma
+
+| Özellik                | ExcelJS         | SheetJS    | xlsx-populate |
+|------------------------|-----------------|------------|---------------|
+| Veri doğrulamaları     | ❌ Çiftlendi    | ❌ Silindi | ✅ Korundu    |
+| Sayfalar arası liste   | ❌ Bozuldu      | ❌ Silindi | ✅ Çalışıyor  |
+| Çizimler/Grafikler     | ❌ Silindi      | ❌ Silindi | ✅ Korundu    |
+| Stiller                | ⚠️ ~Korundu     | ❌ Silindi | ✅ Korundu    |
+| Dosya boyutu etkisi    | +2KB            | +375KB     | -5KB          |
+| Haftalık npm indirmesi | ~500k           | ~2M        | ~50k          |
+
+## Hangisini ne zaman kullanmalı?
+
+Sayfalar arası referanslı veri doğrulamalarını korumanız gerekiyorsa, ya da dosyalarınızda açılır listeler, koşullu biçimlendirmeler ve benzeri gelişmiş Excel özellikleri varsa **xlsx-populate** kullanın. Kısacası mevcut dosyalar üzerinde okuma, düzenleme ve geri yazma yaptığınız her senaryoda en güvenli tercih bu.
+
+Sıfırdan yeni Excel dosyaları üretiyorsanız, veri doğrulamalarınız sayfalar arası referans içermeyen basit kurallarsa veya çok büyük dosyalar için streaming desteğine ihtiyacınız varsa **ExcelJS** iyi bir seçenek.
+
+Sadece veri okuyacaksanız, görsel formatın bir önemi yoksa veya CSV/JSON dönüşümü yapıyorsanız **SheetJS** işinizi fazlasıyla görür. Pro lisansınız varsa zaten başka bir hikaye.
+
+## Bu kütüphaneler neden bu kadar farklı davranıyor?
+
+Bir `.xlsx` dosyası aslında içi XML dolu bir ZIP arşivi:
+
+```
+workbook.xlsx (ZIP archive)
+├── [Content_Types].xml
+├── xl/
+│   ├── workbook.xml         # Sayfa tanımları
+│   ├── styles.xml           # Tüm biçimlendirmeler
+│   ├── sharedStrings.xml    # Metin tablosu
+│   ├── worksheets/
+│   │   ├── sheet1.xml       # Hücre verisi + doğrulamalar
+│   │   └── sheet2.xml
+│   └── drawings/            # Grafikler, görseller
+└── _rels/                   # İlişkiler
+```
+
+Veri doğrulamaları doğrudan sayfanın XML dosyasında duruyor:
+
+```xml
+<worksheet>
+  <sheetData>...</sheetData>
+  <dataValidations count="1">
+    <dataValidation type="list" sqref="C2:C1013">
+      <formula1>Components!$A$2:$A1013</formula1>
+    </dataValidation>
+  </dataValidations>
+</worksheet>
+```
+
+Bu XML'i okuyup kendi iç veri modeline çeviren ve yazarken baştan üreten kütüphaneler (ExcelJS gibi) her seferinde dönüştürme riski taşıyor. Orijinal XML yapısına dokunmadan sadece değişen yerleri güncelleyen kütüphaneler (xlsx-populate gibi) ise bu tuzağa düşmüyor. Olayın bütün özü bu.
+
+## Çıkarılacak ders
+
+xlsx-populate'in 1.000'den az GitHub yıldızı var. ExcelJS'in 13.000+, SheetJS'in ise 35.000+ yıldızı var.
+
+Ama benim senaryomda popülerliğin hiçbir anlamı kalmadı. Mevcut bir Excel dosyasını okuyup düzenleyip geri yazma işini sadece xlsx-populate doğru yaptı. Bir kütüphaneye karar vermeden önce tam olarak ihtiyacınız olan özellikleri mutlaka kendiniz test edin. Hele söz konusu Excel ise.
