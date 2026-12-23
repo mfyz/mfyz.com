@@ -1,6 +1,6 @@
 import rss from "@astrojs/rss";
 import { SITE } from "../consts";
-import { getPosts } from "../utils/getPosts.ts";
+import { getPosts, getPostSlug } from "../utils/getPosts.ts";
 
 // Shared RSS generation function for both English and Turkish feeds
 export async function generateRssFeed(context, languageFilter) {
@@ -13,7 +13,7 @@ export async function generateRssFeed(context, languageFilter) {
   // Map posts to RSS items format
   const items = blogPosts.map(post => ({
     ...post.data,
-    link: `/${post.slug}/`,
+    link: `/${getPostSlug(post)}/`,
     pubDate: new Date(post.data.date),
     category: 'blog'
   })).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());

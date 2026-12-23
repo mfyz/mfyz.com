@@ -1,6 +1,6 @@
 ---
 import "../styles/global.css";
-import { getPosts } from "@utils/getPosts.ts";
+import { getPosts, getPostSlug } from "@utils/getPosts.ts";
 import { SITE } from "../consts";
 
 // Fetch posts: show drafts in dev, only published in prod
@@ -116,8 +116,9 @@ const postsWithErrors = socialPosts.filter(
       <div class="space-y-6 sm:space-y-12">
         {
           socialPosts.map(post => {
+            const postSlug = getPostSlug(post);
             const socialText = post.data.social_post?.trim() || "";
-            const postUrl = `${SITE.website}/${post.slug}/`;
+            const postUrl = `${SITE.website}/${postSlug}/`;
             const shareText = `${socialText} ${postUrl}`;
             const xIntentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
             const blueskyIntentUrl = `https://bsky.app/intent/compose?text=${encodeURIComponent(shareText)}`;
@@ -125,7 +126,7 @@ const postsWithErrors = socialPosts.filter(
 
             return (
               <div
-                id={post.slug}
+                id={postSlug}
                 class="-mx-4 border-y border-gray-200 bg-white p-4 sm:mx-0 sm:rounded-lg sm:border sm:p-6 sm:shadow-sm"
               >
                 <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
@@ -163,8 +164,8 @@ const postsWithErrors = socialPosts.filter(
                   <a
                     href={
                       post.data.hidden
-                        ? `/${post.slug}/?preview=1`
-                        : `/${post.slug}/`
+                        ? `/${postSlug}/?preview=1`
+                        : `/${postSlug}/`
                     }
                     target="_blank"
                     class="self-start text-sm text-blue-600 hover:underline sm:self-auto"
@@ -215,7 +216,7 @@ const postsWithErrors = socialPosts.filter(
                           style="max-width: 506px; margin-left: 60px;"
                         >
                           <img
-                            src={`/${post.slug}/og.png`}
+                            src={`/${postSlug}/og.png`}
                             alt={post.data.title}
                             class="block w-full"
                             style="height: auto;"

@@ -1,11 +1,13 @@
 ---
 import ViewCounter from "@components/ViewCounter.astro";
+import { getPostSlug } from "@utils/getPosts.ts";
 
 const { post, isTurkish } = Astro.props;
+const postSlug = getPostSlug(post);
 
 // Get the post title and generate the full URL for sharing
 const title = post.data.title;
-const url = `https://mfyz.com/${post.slug}`;
+const url = `https://mfyz.com/${postSlug}`;
 const encodedTitle = encodeURIComponent(title);
 const encodedUrl = encodeURIComponent(url);
 const username = "mfyz";
@@ -20,7 +22,7 @@ const blueskyUrl = `https://bsky.app/intent/compose?text=${encodedTitle}%0A${enc
 
 <div>
   <div class="flex items-center">
-    <ViewCounter slug={post.slug} />
+    <ViewCounter slug={postSlug} />
     <span class="mx-3"></span>
 
     <h3 class="mr-2 font-secondary text-sm">

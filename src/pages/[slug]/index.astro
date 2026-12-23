@@ -1,37 +1,36 @@
 ---
 import { createHash } from "node:crypto";
-import { type CollectionEntry } from "astro:content";
+import { render } from "astro:content";
 import BlogPost from "@layouts/BlogPost.astro";
 import Layout from "@layouts/Layout.astro";
 import BlogGrid from "@components/BlogGrid.astro";
 import BlogSharingAndReactions from "@components/BlogSharingAndReactions.astro";
 import NewsletterPopup from "@components/NewsletterPopup.astro";
 import JSONLDSchema from "@components/JSONLDSchema.astro";
-import { getPosts, getAllPosts, getRelatedPosts } from "@utils/getPosts.ts";
+import {
+  getPosts,
+  getAllPosts,
+  getRelatedPosts,
+  getPostSlug,
+} from "@utils/getPosts.ts";
 
 // astro takes care of filtering the blog posts
 export async function getStaticPaths() {
   const posts = await getAllPosts({ includeHidden: true });
   return posts.map(post => ({
-    params: { slug: post.slug },
+    params: { slug: getPostSlug(post) },
     props: { post },
   }));
 }
 
 const { post } = Astro.props;
+const slug = getPostSlug(post);
 const reviewRevision = import.meta.env.DEV
   ? createHash("sha256").update(JSON.stringify([post.body, post.data])).digest("hex")
   : undefined;
 
-const { Content, headings } = await post.render();
+const { Content, headings, remarkPluginFrontmatter } = await render(post);
 const { title, description } = post.data;
-const id = post.id; // Access the id from post object instead of post.data
-
-// Type assertion for metadata to avoid TypeScript errors
-type MetadataType = { frontmatter?: { lang?: string } };
-const metadata = (
-  post.rendered && post.rendered.metadata ? post.rendered.metadata : {}
-) as MetadataType;
 
 const isTurkish = post.id.startsWith("tr/");
 
@@ -106,26 +105,26 @@ export const prerender = true;
     title={title}
     description={description}
     date={post.data.date}
-    slug={post.slug}
+    slug={slug}
     tags={post.data.tags}
     breadcrumbs={isTurkish
       ? [
           { name: "Ana Sayfa", url: "/" },
           { name: "Blog (TR)", url: "/tr" },
-          { name: title, url: `/${post.slug}` },
+          { name: title, url: `/${slug}` },
         ]
       : [
           { name: "Home", url: "/" },
-          { name: title, url: `/${post.slug}` },
+          { name: title, url: `/${slug}` },
         ]}
   />
   <BlogPost
     {...post.data}
-    slug={post.slug}
+    slug={slug}
     postId={post.id}
-    content={post.body}
+    content={post.body ?? ""}
     isTurkish={isTurkish}
-    frontmatter={metadata.frontmatter || {}}
+    frontmatter={remarkPluginFrontmatter || {}}
     headings={headings}
   >
     <div class="main-content-wrapper" data-draft-review-content={reviewRevision}>
@@ -171,7 +170,7 @@ export const prerender = true;
               ? "İlgili Yazılar"
               : "Related Posts";
             postsToShow = await getRelatedPosts({
-              slug: post.slug,
+              slug,
               language: isTurkish ? "tr" : "en",
               tags: post.data.tags || [],
               requireMatchingTag: true,
@@ -181,19 +180,19 @@ export const prerender = true;
             if (postsToShow.length < 3) {
               postsToShowTitle = isTurkish ? "En Son Yazılar" : "Recent Posts";
               postsToShow = await getPosts({
-                excludeSlug: post.slug,
+                excludeSlug: slug,
                 language: isTurkish ? "tr" : "en",
                 limit: 6,
               });
             } else if (postsToShow.length < 6) {
-              const existingSlugs = new Set(postsToShow.map(p => p.slug));
+              const existingSlugs = new Set(postsToShow.map(p => getPostSlug(p)));
               const recentPosts = await getPosts({
-                excludeSlug: post.slug,
+                excludeSlug: slug,
                 language: isTurkish ? "tr" : "en",
                 limit: 6,
               });
               const fillers = recentPosts.filter(
-                p => !existingSlugs.has(p.slug)
+                p => !existingSlugs.has(getPostSlug(p))
               );
               postsToShow = [
                 ...postsToShow,

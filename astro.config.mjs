@@ -1,8 +1,8 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 import mdx from "@astrojs/mdx";
+import { unified } from "@astrojs/markdown-remark";
 import sitemap from "@astrojs/sitemap";
-import tailwind from "@astrojs/tailwind";
 import { visualizer } from "rollup-plugin-visualizer";
 import { transformerNotationHighlight } from "@shikijs/transformers";
 import remarkToc from "remark-toc";
@@ -20,6 +20,12 @@ const shikiConfig = {
   transformers: [transformerNotationHighlight()],
 };
 
+// Shared unified (remark/rehype) pipeline for Markdown and MDX
+const markdownProcessor = unified({
+  remarkPlugins: [remarkToc, remarkEmoticons],
+  rehypePlugins: [rehypeLinkPreview, rehypeGlossary],
+});
+
 // https://astro.build/config
 export default defineConfig({
   site: "https://mfyz.com",
@@ -31,18 +37,15 @@ export default defineConfig({
   },
   integrations: [
     mdx({
-      remarkPlugins: [remarkToc, remarkEmoticons],
-      rehypePlugins: [rehypeLinkPreview, rehypeGlossary],
+      processor: markdownProcessor,
       syntaxHighlight: "shiki",
       shikiConfig: shikiConfig, // Add Shiki config to MDX
     }),
     sitemap(),
-    tailwind(),
     draftReviewIntegration(),
   ],
   markdown: {
-    remarkPlugins: [remarkToc, remarkEmoticons],
-    rehypePlugins: [rehypeLinkPreview, rehypeGlossary],
+    processor: markdownProcessor,
     shikiConfig: shikiConfig, // Reuse same config for consistency
   },
   vite: {

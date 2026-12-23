@@ -5,6 +5,7 @@ import {
   getTurkishPosts,
   getAllPosts,
   getRelatedPosts,
+  getPostSlug,
 } from "./getPosts.ts";
 
 // Mock the getCollection function from astro:content
@@ -22,30 +23,30 @@ describe("getPosts utility functions", () => {
   const mockPosts = [
     // English posts
     {
-      id: "post-1",
-      slug: "post-1",
+      id: "2023/2023-01-01-post-1.mdx",
       data: {
         title: "English Post 1",
+        slug: "post-1",
         date: new Date("2023-01-01"),
         tags: ["javascript", "react"],
         hidden: false,
       },
     },
     {
-      id: "post-2",
-      slug: "post-2",
+      id: "2023/2023-01-02-post-2.mdx",
       data: {
         title: "English Post 2",
+        slug: "post-2",
         date: new Date("2023-01-02"),
         tags: ["javascript", "vue"],
         hidden: false,
       },
     },
     {
-      id: "hidden-post",
-      slug: "hidden-post",
+      id: "2023/2023-01-03-hidden-post.mdx",
       data: {
         title: "Hidden English Post",
+        slug: "hidden-post",
         date: new Date("2023-01-03"),
         tags: ["javascript"],
         hidden: true,
@@ -53,30 +54,30 @@ describe("getPosts utility functions", () => {
     },
     // Turkish posts
     {
-      id: "tr/post-3",
-      slug: "post-3",
+      id: "tr/2023/2023-01-04-post-3.mdx",
       data: {
         title: "Turkish Post 1",
+        slug: "post-3",
         date: new Date("2023-01-04"),
         tags: ["javascript", "react"],
         hidden: false,
       },
     },
     {
-      id: "tr/post-4",
-      slug: "post-4",
+      id: "tr/2023/2023-01-05-post-4.mdx",
       data: {
         title: "Turkish Post 2",
+        slug: "post-4",
         date: new Date("2023-01-05"),
         tags: ["vue"],
         hidden: false,
       },
     },
     {
-      id: "post-5",
-      slug: "post-5",
+      id: "2023/2023-01-06-post-5.mdx",
       data: {
         title: "English Post with Turkish lang",
+        slug: "post-5",
         date: new Date("2023-01-06"),
         tags: ["svelte"],
         lang: "tr",
@@ -118,7 +119,7 @@ describe("getPosts utility functions", () => {
       const result = await getPosts({ includeHidden: true });
       const hiddenPosts = result.filter(post => post.data.hidden);
       expect(hiddenPosts.length).toBe(1);
-      expect(hiddenPosts[0].slug).toBe("hidden-post");
+      expect(getPostSlug(hiddenPosts[0])).toBe("hidden-post");
     });
 
     it('should filter posts by language="en"', async () => {
@@ -148,7 +149,7 @@ describe("getPosts utility functions", () => {
 
     it("should exclude a specific post by slug", async () => {
       const result = await getPosts({ excludeSlug: "post-1" });
-      expect(result.some(post => post.slug === "post-1")).toBe(false);
+      expect(result.some(post => getPostSlug(post) === "post-1")).toBe(false);
       expect(result.length).toBe(4); // 5 visible posts - 1 excluded = 4
     });
 
@@ -222,7 +223,7 @@ describe("getPosts utility functions", () => {
   describe("getRelatedPosts function", () => {
     it("should exclude the current post by slug", async () => {
       const result = await getRelatedPosts({ slug: "post-1" });
-      expect(result.some(post => post.slug === "post-1")).toBe(false);
+      expect(result.some(post => getPostSlug(post) === "post-1")).toBe(false);
     });
 
     it("should return posts with matching tags when requireMatchingTag is true", async () => {
@@ -302,6 +303,24 @@ describe("getPosts utility functions", () => {
 
       // Restore original Math.random
       Math.random = originalRandom;
+    });
+  });
+
+  describe("getPostSlug helper", () => {
+    it("prefers frontmatter data.slug", () => {
+      expect(
+        getPostSlug({
+          id: "tr/2025/2025-09-11-n8n-ai-agent-block.mdx",
+          data: { slug: "n8n-ai-agent-block" },
+        })
+      ).toBe("n8n-ai-agent-block");
+    });
+
+    it("falls back to legacy slug or extensionless id", () => {
+      expect(getPostSlug({ id: "2025/post.mdx", slug: "legacy-slug" })).toBe(
+        "legacy-slug"
+      );
+      expect(getPostSlug({ id: "2025/post.mdx" })).toBe("2025/post");
     });
   });
 });
