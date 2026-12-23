@@ -596,7 +596,8 @@ nav a {
 }
 
 .blog-bg-pattern-cone-white,
-.blog-bg-pattern-cone.blog-bg-pattern-auto-dark {
+.blog-bg-pattern-cone.blog-bg-pattern-auto-dark,
+.dark .blog-grid .blog-bg-pattern-cone {
   background-image: url(/images/post-patterns/pt-cone-white.svg);
 }
 
@@ -605,7 +606,8 @@ nav a {
 }
 
 .blog-bg-pattern-cube-white,
-.blog-bg-pattern-cube.blog-bg-pattern-auto-dark {
+.blog-bg-pattern-cube.blog-bg-pattern-auto-dark,
+.dark .blog-grid .blog-bg-pattern-cube {
   background-image: url(/images/post-patterns/pt-cube-white.svg);
 }
 
@@ -614,7 +616,8 @@ nav a {
 }
 
 .blog-bg-pattern-triangle-white,
-.blog-bg-pattern-triangle.blog-bg-pattern-auto-dark {
+.blog-bg-pattern-triangle.blog-bg-pattern-auto-dark,
+.dark .blog-grid .blog-bg-pattern-triangle {
   background-image: url(/images/post-patterns/pt-triangle-white.svg);
 }
 
@@ -623,7 +626,8 @@ nav a {
 }
 
 .blog-bg-pattern-wave-white,
-.blog-bg-pattern-wave.blog-bg-pattern-auto-dark {
+.blog-bg-pattern-wave.blog-bg-pattern-auto-dark,
+.dark .blog-grid .blog-bg-pattern-wave {
   background-image: url(/images/post-patterns/pt-wave-white.svg);
 }
 
@@ -691,13 +695,9 @@ iframe.giscus-frame {
   font-weight: normal;
 }
 
-.dark .blog-grid .bg-\[\#fafafa\] h4,
-.dark .blog-grid .bg-\[\#fafafa\] h3 {
-  color: #333333;
-}
-
-.dark .blog-grid .bg-\[\#fafafa\] .text-gray-500 {
-  color: #555555;
+.dark .blog-grid h4,
+.dark .blog-grid h3 {
+  color: #f3f4f6;
 }
 
 .blog-grid ul > li {
