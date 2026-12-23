@@ -6,6 +6,7 @@ import JSONLDSchema from "@components/JSONLDSchema.astro";
 import "@styles/global.css";
 import "@styles/diagrams.css";
 import { SITE } from "@/consts";
+import type { JsonLdInput, JsonLdPageType } from "@utils/jsonLd";
 
 interface Props {
   title?: string;
@@ -13,6 +14,8 @@ interface Props {
   size?: "small" | "large";
   noContentWrapperClass?: boolean;
   lang?: string;
+  schemaType?: JsonLdPageType;
+  jsonLd?: JsonLdInput;
   frontmatter?: Record<string, any>;
 }
 
@@ -20,7 +23,15 @@ interface Props {
 const pageFrontmatter = Astro.props.frontmatter || {};
 
 // Merge frontmatter and props, giving props priority
-const { title, description, size, noContentWrapperClass, lang } = {
+const {
+  title,
+  description,
+  size,
+  noContentWrapperClass,
+  lang,
+  schemaType,
+  jsonLd,
+} = {
   ...pageFrontmatter,
   ...Astro.props,
 };
@@ -30,6 +41,7 @@ const {
   website,
   author,
   description: defaultDescription,
+  descriptionTr: defaultDescriptionTr,
   ogImage,
   title: defaultTitle,
 } = SITE;
@@ -37,16 +49,18 @@ const {
 // Generate canonical URL
 const canonicalURL = new URL(pathname, website).toString();
 
+// Set language based on frontmatter
+const pageLang = lang || "en";
+
 // Extract title from frontmatter, props, or use default
 const rawTitle = pageFrontmatter.title || title || defaultTitle;
-const pageDescription = description || defaultDescription;
+const pageDescription =
+  description ||
+  (pageLang === "tr" ? defaultDescriptionTr : defaultDescription);
 
 // Format title consistently: "Page Title - mfyz.com" for pages with custom titles
 const formattedTitle =
   rawTitle !== defaultTitle ? rawTitle : `${SITE.title} - ${SITE.description}`;
-
-// Set language based on frontmatter
-const pageLang = lang || "en";
 
 const ogImageBasedOnPath =
   pathname === "/"
@@ -146,7 +160,19 @@ const ogImageBasedOnPath =
     <ViewTransitions />
 
     <!-- JSON-LD Structured Data -->
-    <JSONLDSchema type="website" />
+    <JSONLDSchema
+      type={jsonLd?.type ?? schemaType ?? "website"}
+      lang={jsonLd?.lang ?? pageLang}
+      canonicalURL={jsonLd?.canonicalURL ?? canonicalURL}
+      title={jsonLd?.title ?? rawTitle}
+      description={jsonLd?.description ?? pageDescription}
+      date={jsonLd?.date}
+      modifiedDate={jsonLd?.modifiedDate}
+      slug={jsonLd?.slug}
+      imageURL={jsonLd?.imageURL}
+      tags={jsonLd?.tags}
+      breadcrumbs={jsonLd?.breadcrumbs}
+    />
 
     <!-- Named slot for additional head content (e.g., blog post markdown source link) -->
     <slot name="head" />

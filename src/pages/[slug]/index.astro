@@ -6,7 +6,6 @@ import Layout from "@layouts/Layout.astro";
 import BlogGrid from "@components/BlogGrid.astro";
 import BlogSharingAndReactions from "@components/BlogSharingAndReactions.astro";
 import NewsletterPopup from "@components/NewsletterPopup.astro";
-import JSONLDSchema from "@components/JSONLDSchema.astro";
 import { getPosts, getAllPosts, getRelatedPosts } from "@utils/getPosts.ts";
 
 // astro takes care of filtering the blog posts
@@ -72,6 +71,25 @@ export const prerender = true;
   lang={isTurkish ? "tr" : "en"}
   size="small"
   noContentWrapperClass
+  jsonLd={{
+    type: "article",
+    title,
+    description,
+    date: post.data.date,
+    slug: post.slug,
+    imageURL: post.data.imageURL,
+    tags: post.data.tags,
+    breadcrumbs: isTurkish
+      ? [
+          { name: "Ana Sayfa", url: "/" },
+          { name: "Blog (TR)", url: "/tr/" },
+          { name: title, url: `/${post.slug}/` },
+        ]
+      : [
+          { name: "Home", url: "/" },
+          { name: title, url: `/${post.slug}/` },
+        ],
+  }}
 >
   {import.meta.env.DEV && (
     <script is:inline slot="head">
@@ -100,24 +118,6 @@ export const prerender = true;
     rel="alternate"
     title="Markdown"
     href={`https://raw.githubusercontent.com/mfyz/mfyz.com/main/src/content/blog/${post.id}`}
-  />
-  <JSONLDSchema
-    type="article"
-    title={title}
-    description={description}
-    date={post.data.date}
-    slug={post.slug}
-    tags={post.data.tags}
-    breadcrumbs={isTurkish
-      ? [
-          { name: "Ana Sayfa", url: "/" },
-          { name: "Blog (TR)", url: "/tr" },
-          { name: title, url: `/${post.slug}` },
-        ]
-      : [
-          { name: "Home", url: "/" },
-          { name: title, url: `/${post.slug}` },
-        ]}
   />
   <BlogPost
     {...post.data}
