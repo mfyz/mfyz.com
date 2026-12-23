@@ -144,10 +144,38 @@ body {
   );
 }
 
-/* GitHub preview cards - image-only, no text content */
+/* GitHub preview cards - Socialify repo image + full hovered URL */
 .link-preview.github-preview .link-preview-image {
+  display: block;
   height: auto;
+  aspect-ratio: 2 / 1;
   object-fit: contain;
+}
+
+.link-preview.github-preview .link-preview-content {
+  padding: 10px 14px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  background: #f9fafb;
+}
+
+:root.dark .link-preview.github-preview .link-preview-content {
+  border-top-color: rgba(255, 255, 255, 0.1);
+  background: #111827;
+}
+
+.link-preview-url {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #4b5563;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+:root.dark .link-preview-url {
+  color: #d1d5db;
 }
 
 /* Glossary term inline styling */
