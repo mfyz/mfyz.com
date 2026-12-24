@@ -4,8 +4,10 @@
 
 <button
   id="dark-mode-toggle"
+  type="button"
   class="p-2 text-gray-500 hover:text-primary dark:text-gray-400 dark:hover:text-primary-light"
   aria-label="Toggle dark mode"
+  aria-pressed="false"
 >
   <!-- Sun icon (for dark mode) -->
   <svg
@@ -41,58 +43,89 @@
 </button>
 
 <script is:inline>
-  document.addEventListener("astro:page-load", () => {
-    const darkModeToggle = document.getElementById("dark-mode-toggle");
-    const sunIcon = document.getElementById("sun-icon");
-    const moonIcon = document.getElementById("moon-icon");
+  (() => {
+    const STORAGE_KEY = "theme";
+    const MEDIA_QUERY = "(prefers-color-scheme: dark)";
+    const INIT_FLAG = "__mfyzDarkModeToggleInit";
 
-    // Get initial theme from localStorage or system preference
-    const getInitialTheme = () => {
-      const savedTheme = localStorage.getItem("theme");
+    const getSavedTheme = () => {
+      try {
+        const savedTheme = localStorage.getItem(STORAGE_KEY);
+        return savedTheme === "dark" || savedTheme === "light"
+          ? savedTheme
+          : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const getCurrentTheme = () => {
+      const savedTheme = getSavedTheme();
       if (savedTheme) {
         return savedTheme;
       }
-      return window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light";
+      return window.matchMedia(MEDIA_QUERY).matches ? "dark" : "light";
     };
 
-    // Function to update icons based on current theme
-    const updateIcons = theme => {
-      if (theme === "dark") {
-        moonIcon.classList.add("hidden");
-        sunIcon.classList.remove("hidden");
-      } else {
-        sunIcon.classList.add("hidden");
-        moonIcon.classList.remove("hidden");
+    const applyTheme = theme => {
+      const isDark = theme === "dark";
+      document.documentElement.classList.toggle("dark", isDark);
+
+      const darkModeToggle = document.getElementById("dark-mode-toggle");
+      const sunIcon = document.getElementById("sun-icon");
+      const moonIcon = document.getElementById("moon-icon");
+
+      if (darkModeToggle) {
+        darkModeToggle.setAttribute("aria-pressed", String(isDark));
+      }
+
+      if (sunIcon && moonIcon) {
+        moonIcon.classList.toggle("hidden", isDark);
+        sunIcon.classList.toggle("hidden", !isDark);
       }
     };
 
-    // Function to set theme
-    const setTheme = theme => {
-      localStorage.setItem("theme", theme);
-      document.documentElement.classList.toggle("dark", theme === "dark");
-      updateIcons(theme);
+    const handleToggleClick = () => {
+      const isDark = document.documentElement.classList.contains("dark");
+      const newTheme = isDark ? "light" : "dark";
+      try {
+        localStorage.setItem(STORAGE_KEY, newTheme);
+      } catch {
+        // Ignore storage errors (e.g. private browsing restrictions)
+      }
+      applyTheme(newTheme);
     };
 
-    // Initialize
-    const currentTheme = getInitialTheme();
-    setTheme(currentTheme);
+    const syncDarkModeToggle = () => {
+      const darkModeToggle = document.getElementById("dark-mode-toggle");
+      applyTheme(getCurrentTheme());
 
-    // Toggle theme when button is clicked
-    darkModeToggle.addEventListener("click", () => {
-      const currentTheme = localStorage.getItem("theme") || "light";
-      const newTheme = currentTheme === "light" ? "dark" : "light";
-      setTheme(newTheme);
-    });
+      if (darkModeToggle && darkModeToggle.dataset.darkModeBound !== "true") {
+        darkModeToggle.dataset.darkModeBound = "true";
+        darkModeToggle.addEventListener("click", handleToggleClick);
+      }
+    };
 
-    // Watch for system preference changes
-    window
-      .matchMedia("(prefers-color-scheme: dark)")
-      .addEventListener("change", e => {
-        if (!localStorage.getItem("theme")) {
-          setTheme(e.matches ? "dark" : "light");
+    if (!window[INIT_FLAG]) {
+      window[INIT_FLAG] = true;
+
+      document.addEventListener("astro:after-swap", syncDarkModeToggle);
+      document.addEventListener("astro:page-load", syncDarkModeToggle);
+
+      const mediaQueryList = window.matchMedia(MEDIA_QUERY);
+      const handleSystemChange = e => {
+        if (!getSavedTheme()) {
+          applyTheme(e.matches ? "dark" : "light");
         }
-      });
-  });
+      };
+
+      if (typeof mediaQueryList.addEventListener === "function") {
+        mediaQueryList.addEventListener("change", handleSystemChange);
+      } else if (typeof mediaQueryList.addListener === "function") {
+        mediaQueryList.addListener(handleSystemChange);
+      }
+    }
+
+    syncDarkModeToggle();
+  })();
 </script>
