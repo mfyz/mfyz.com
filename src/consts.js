@@ -1,6 +1,10 @@
 export const SITE = {
   website: "https://mfyz.com", // No trailing slash
   author: "Fatih Yildiz",
+  authorAlternateName: "Fatih Yıldız",
+  authorJobTitle: "Technical Product Manager",
+  authorWorksFor: "The Washington Post",
+  authorSameAs: ["https://mfyz.net", "https://github.com/mfyz"],
   description:
     "A digital creator: Fatih Yildiz's notes on software engineering, ai, digital design, product and project management",
   descriptionTr:
