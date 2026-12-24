@@ -91,7 +91,9 @@ function formatDatePreserveDay(dateStr: string | Date, useTurkish = false) {
 ---
 
 <div>
-  <div class="blog-grid">
+  <div
+    class="blog-grid dark:border dark:border-slate-700/70 dark:shadow-[0_20px_45px_-12px_rgba(0,0,0,0.75)]"
+  >
     {/* First post - full width */}
     {
       showFirstPostFull &&
@@ -107,10 +109,10 @@ function formatDatePreserveDay(dateStr: string | Date, useTurkish = false) {
             : { minutes: 0, text: "0 min read" };
           return (
             <div
-              class={`blog-bg-pattern bg-white p-10 pb-24 pt-10 dark:bg-[#aaa] blog-bg-pattern-${patternName}`}
+              class={`blog-bg-pattern bg-white p-10 pb-24 pt-10 dark:border-b dark:border-slate-700/70 dark:bg-[#162032] blog-bg-pattern-${patternName}`}
               transition:name={postSlug}
             >
-              <div class="mb-2 flex items-center gap-4 text-xs text-gray-500">
+              <div class="mb-2 flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
                 <time>{formatDatePreserveDay(date, isTurkish)}</time>
                 <span class="flex items-center gap-1">
                   <svg
@@ -133,7 +135,7 @@ function formatDatePreserveDay(dateStr: string | Date, useTurkish = false) {
                 </span>
               </div>
               <a href={`/${postSlug}/`} class="no-underline">
-                <h3 class="font-secondary text-6xl transition-colors hover:text-primary">
+                <h3 class="font-secondary text-6xl transition-colors hover:text-primary dark:text-gray-100 dark:hover:text-primary-bright">
                   {title}
                 </h3>
               </a>
@@ -156,25 +158,43 @@ function formatDatePreserveDay(dateStr: string | Date, useTurkish = false) {
             const colIndex = index % 3;
 
             // Determine background color based on position
-            let bgColor = "";
-            let bgDark = false;
+            let tileKind: "dark" | "primary" | "light" = "light";
             if (rowIndex % 2 === 0) {
               // First row pattern: black - white - black
               if (colIndex % 2 === 0) {
-                bgColor = "bg-[#222] text-white";
-                bgDark = true;
+                tileKind = "dark";
               }
             } else {
               // Second row pattern: white - red - white
               if (colIndex === 1) {
-                bgColor = "bg-primary text-white";
-                bgDark = true;
+                tileKind = "primary";
               }
             }
 
-            if (!bgColor) {
-              bgColor = "bg-[#fafafa] dark:bg-[#999]";
+            const bgDark = tileKind !== "light";
+
+            let bgColor = "";
+            if (tileKind === "dark") {
+              bgColor = "bg-[#222] text-white dark:bg-[#070b14]";
+            } else if (tileKind === "primary") {
+              bgColor = "bg-primary text-white dark:bg-[#a63d17]";
+            } else {
+              bgColor = "bg-[#fafafa] dark:bg-[#1a2436]";
             }
+
+            const metaTextClass =
+              tileKind === "primary"
+                ? "text-gray-300 dark:text-orange-100"
+                : tileKind === "dark"
+                  ? "text-gray-300 dark:text-gray-400"
+                  : "text-gray-500 dark:text-gray-400";
+
+            const titleLinkClass =
+              tileKind === "primary"
+                ? "text-gray-100 hover:text-white dark:text-white dark:hover:text-orange-100"
+                : tileKind === "dark"
+                  ? "text-gray-100 hover:text-white dark:text-gray-100 dark:hover:text-primary-bright"
+                  : "text-gray-800 hover:text-primary dark:text-gray-100 dark:hover:text-primary-bright";
 
             const postSlug = getPostSlug(post);
             const patternName = getPatternName(postSlug);
@@ -191,11 +211,11 @@ function formatDatePreserveDay(dateStr: string | Date, useTurkish = false) {
 
             return (
               <li
-                class={`relative transition-transform hover:scale-[1.02] ${bgColor} ${patternClass}`}
+                class={`relative transition-transform hover:scale-[1.02] dark:ring-1 dark:ring-inset dark:ring-white/[0.08] dark:hover:z-10 dark:hover:shadow-2xl dark:hover:ring-slate-400/35 ${bgColor} ${patternClass}`}
                 transition:name={postSlug}
               >
                 <div
-                  class={`mb-2 flex items-center text-sm ${bgDark ? "text-gray-300" : "text-gray-500"} flex-wrap gap-3`}
+                  class={`mb-2 flex items-center text-sm ${metaTextClass} flex-wrap gap-3`}
                 >
                   <time>{formatDatePreserveDay(date, isTurkish)}</time>
                   <span class="flex items-center gap-1">
@@ -220,7 +240,7 @@ function formatDatePreserveDay(dateStr: string | Date, useTurkish = false) {
                 </div>
                 <a
                   href={`/${postSlug}/`}
-                  class={`block font-secondary ${titleTextSizeClass} mb-2 transition-colors ${bgDark ? "text-gray-100 hover:text-white" : "text-gray-800 hover:text-primary dark:text-gray-900"}`}
+                  class={`block font-secondary ${titleTextSizeClass} mb-2 transition-colors ${titleLinkClass}`}
                 >
                   {title}
                 </a>
