@@ -67,7 +67,7 @@ describe("SuggestEditsOnGithub component", () => {
     expect(result).toContain(
       'href="https://github.com/mfyz/mfyz.com/edit/main/src/content/blog/tr/2025/2025-06-02-ornek-yazi.mdx"'
     );
-    expect(result).toContain('aria-label="GitHub&#39;da düzenleme öner"');
+    expect(result).toContain(`aria-label="GitHub'da düzenleme öner"`);
     expect(result).toContain("Düzenleme öner");
   });
 
