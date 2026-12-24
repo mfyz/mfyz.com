@@ -51,6 +51,35 @@
 
   let linkPreviewCard = null;
 
+  function formatGitHubDisplayUrl(url) {
+    if (!url) return "";
+    try {
+      var parsed = new URL(url);
+      var host = parsed.hostname.replace(/^www\./i, "");
+      var path = parsed.pathname.replace(/\/+$/, "");
+      return host + path + parsed.search + parsed.hash;
+    } catch (e) {
+      return url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "");
+    }
+  }
+
+  function getGitHubRepoPath(link, slug, title) {
+    if (link.dataset.previewRepo) return link.dataset.previewRepo;
+    if (title && /^[^/]+\/[^/]+$/.test(title)) return title;
+    var rawUrl = slug || link.href;
+    if (!rawUrl) return "";
+    try {
+      var parsed = new URL(rawUrl);
+      var segments = parsed.pathname.split("/").filter(Boolean);
+      if (segments.length >= 2) {
+        return segments[0] + "/" + segments[1].replace(/\.git$/i, "");
+      }
+    } catch (e) {
+      // Fall through
+    }
+    return "";
+  }
+
   function getLinkPreviewCard() {
     if (linkPreviewCard) return linkPreviewCard;
     const card = document.createElement("div");
@@ -60,7 +89,14 @@
       '<div class="link-preview-content">' +
       '<h3 class="link-preview-title"></h3>' +
       '<p class="link-preview-desc"></p>' +
+      '<p class="link-preview-url"></p>' +
       "</div>";
+    var img = card.querySelector(".link-preview-image");
+    img.addEventListener("load", function () {
+      if (activeCard === card && activeTrigger) {
+        positionCard(activeTrigger, card, 480);
+      }
+    });
     card.addEventListener("mouseenter", cancelHide);
     card.addEventListener("mouseleave", scheduleHide);
     document.body.appendChild(card);
@@ -80,31 +116,49 @@
     var card = getLinkPreviewCard();
     var titleEl = card.querySelector(".link-preview-title");
     var descEl = card.querySelector(".link-preview-desc");
+    var urlEl = card.querySelector(".link-preview-url");
     var img = card.querySelector(".link-preview-image");
     var contentEl = card.querySelector(".link-preview-content");
 
     if (type === "github") {
-      // GitHub repo preview — Socialify image as entire card
-      var repoPath = slug
-        .replace(/^https?:\/\/github\.com\//, "")
-        .replace(/\/$/, "");
+      // GitHub preview — Socialify repo card image + full hovered URL
+      var repoPath = getGitHubRepoPath(link, slug, title);
+      if (!repoPath) return;
       var isDark = document.documentElement.classList.contains("dark");
       var theme = isDark ? "Dark" : "Light";
-      img.src =
+      var nextSrc =
         "https://socialify.git.ci/" +
         repoPath +
         "/image?description=1&forks=1&language=1&name=1&owner=1&pattern=Plus&stargazers=1&theme=" +
         theme;
+      if (img.getAttribute("src") !== nextSrc) {
+        img.setAttribute("src", nextSrc);
+      }
+      img.alt = repoPath;
       img.style.display = "block";
-      contentEl.style.display = "none";
+      titleEl.textContent = "";
+      titleEl.style.display = "none";
+      descEl.textContent = "";
+      descEl.style.display = "none";
+      urlEl.textContent = formatGitHubDisplayUrl(slug || link.href);
+      urlEl.style.display = "block";
+      contentEl.style.display = "";
       card.classList.add("github-preview");
     } else {
       // Internal link preview
       if (!title || !desc) return;
       titleEl.textContent = title;
+      titleEl.style.display = "";
       descEl.textContent = desc;
+      descEl.style.display = "";
+      urlEl.textContent = "";
+      urlEl.style.display = "none";
       if (slug) {
-        img.src = slug + (slug.endsWith("/") ? "" : "/") + "og.png";
+        var ogSrc = slug + (slug.endsWith("/") ? "" : "/") + "og.png";
+        if (img.getAttribute("src") !== ogSrc) {
+          img.setAttribute("src", ogSrc);
+        }
+        img.alt = title;
         img.style.display = "block";
       } else {
         img.style.display = "none";

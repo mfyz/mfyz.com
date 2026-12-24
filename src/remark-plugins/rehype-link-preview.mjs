@@ -52,22 +52,108 @@ async function buildPostMap() {
   return postMap;
 }
 
+const GITHUB_RESERVED_OWNERS = new Set([
+  'about',
+  'account',
+  'advisories',
+  'apps',
+  'blog',
+  'codespaces',
+  'collections',
+  'contact',
+  'customer-stories',
+  'discussions',
+  'enterprise',
+  'events',
+  'explore',
+  'features',
+  'gist',
+  'gists',
+  'issues',
+  'join',
+  'login',
+  'logout',
+  'marketplace',
+  'new',
+  'notifications',
+  'organizations',
+  'orgs',
+  'pricing',
+  'pulls',
+  'readme',
+  'releases',
+  'resources',
+  'search',
+  'security',
+  'sessions',
+  'settings',
+  'signup',
+  'site',
+  'solutions',
+  'sponsors',
+  'stars',
+  'team',
+  'topics',
+  'trending',
+  'users',
+  'watching',
+  'why-github',
+]);
+
 /**
- * Parse a GitHub URL into owner/repo (returns null if not a repo URL)
+ * Parse a GitHub repository URL (root or sub-URL such as /blob, /tree,
+ * /issues, /pull, /releases, etc.) into { owner, repo }.
+ * Returns null for non-repo URLs (user profiles, search, reserved GitHub pages, etc.).
  */
-function parseGitHubRepo(url) {
-  const match = url.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+?)\/?$/);
-  if (!match) return null;
-  return { owner: match[1], repo: match[2] };
+export function parseGitHubRepo(url) {
+  if (!url || typeof url !== 'string') return null;
+
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (host !== 'github.com' && host !== 'www.github.com') {
+    return null;
+  }
+
+  const segments = parsed.pathname.split('/').filter(Boolean);
+  if (segments.length < 2) return null;
+
+  const owner = segments[0];
+  const repo = segments[1].replace(/\.git$/i, '');
+
+  if (
+    !owner ||
+    !repo ||
+    owner === '.' ||
+    owner === '..' ||
+    repo === '.' ||
+    repo === '..' ||
+    GITHUB_RESERVED_OWNERS.has(owner.toLowerCase())
+  ) {
+    return null;
+  }
+
+  return { owner, repo };
 }
 
 /**
  * Rehype plugin to add preview data attributes to internal blog post links
- * and GitHub repository links. Enables hover preview cards.
+ * and GitHub repository links (including sub-URLs). Enables hover preview cards.
  */
-export function rehypeLinkPreview() {
+export function rehypeLinkPreview(options = {}) {
+  const { postMap: providedPostMap } = options;
+
   return async (tree) => {
-    const postMap = await buildPostMap();
+    const postMap = providedPostMap ?? (await buildPostMap());
 
     visit(tree, 'element', (node) => {
       if (node.tagName !== 'a') return;
@@ -82,11 +168,13 @@ export function rehypeLinkPreview() {
           : [existingClass, cls];
       };
 
-      // Check for GitHub repo links
+      // Check for GitHub repo links (root or sub-URLs)
       const ghRepo = parseGitHubRepo(href);
       if (ghRepo) {
+        const repoPath = `${ghRepo.owner}/${ghRepo.repo}`;
         node.properties['data-preview-type'] = 'github';
-        node.properties['data-preview-title'] = `${ghRepo.owner}/${ghRepo.repo}`;
+        node.properties['data-preview-repo'] = repoPath;
+        node.properties['data-preview-title'] = repoPath;
         node.properties['data-preview-slug'] = href;
         addClass('github-link');
         return;
