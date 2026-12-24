@@ -1,5 +1,6 @@
 import { getCollection } from "astro:content";
 import { generateOgImageForPost } from "../../utils/generateOgImage.js";
+import { getPostSlug } from "../../utils/getPosts.ts";
 
 export async function getStaticPaths() {
   // Include all posts (including hidden) for static generation
@@ -7,7 +8,7 @@ export async function getStaticPaths() {
   const posts = await getCollection("blog");
 
   return posts.map(post => ({
-    params: { slug: post.slug },
+    params: { slug: getPostSlug(post) },
     props: { post },
   }));
 }

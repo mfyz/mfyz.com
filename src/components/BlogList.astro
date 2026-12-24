@@ -35,6 +35,7 @@ const fullEnglishMonths = {
 };
 import Tags from "@components/Tags.astro";
 import { getPatternName } from "@utils/get-pattern-name";
+import { getPostSlug } from "@utils/getPosts.ts";
 import "../styles/blog-list.css";
 
 interface Props {
@@ -118,8 +119,9 @@ const sortedYears = Object.keys(postsByYear).sort(
         </div>
         <ul>
           {postsByYear[year].map(post => {
+            const postSlug = getPostSlug(post);
             const { title, date, tags } = post.data;
-            const patternName = getPatternName(post.slug);
+            const patternName = getPatternName(postSlug);
             // Calculate reading time
             const time = post.body
               ? readingTime(post.body)
@@ -128,7 +130,7 @@ const sortedYears = Object.keys(postsByYear).sort(
               <li>
                 <div
                   class={`blog-bg-pattern border-b border-gray-200 p-6 blog-bg-pattern-${patternName} blog-bg-pattern-auto-dark`}
-                  transition:name={post.slug}
+                  transition:name={postSlug}
                 >
                   <div class="flex items-center gap-4 whitespace-nowrap text-xs text-gray-500">
                     <time>{formatDatePreserveDay(date, isTurkish)}</time>
@@ -153,7 +155,7 @@ const sortedYears = Object.keys(postsByYear).sort(
                     </span>
                     {/* <Tags list={tags} /> */}
                   </div>
-                  <a href={`/${post.slug}/`}>
+                  <a href={`/${postSlug}/`}>
                     <h4 class="font-secondary text-4xl text-black transition-colors hover:text-primary dark:text-white dark:hover:text-primary">
                       {title}
                     </h4>

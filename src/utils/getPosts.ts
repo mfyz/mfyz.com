@@ -1,5 +1,19 @@
 import { getCollection, type CollectionEntry } from "astro:content";
 
+/**
+ * Resolve the canonical URL slug for a blog post entry.
+ * Supports Astro's Content Layer (`data.slug`) as well as legacy `slug` entries.
+ */
+export function getPostSlug(post: {
+  id: string;
+  slug?: string;
+  data?: { slug?: string };
+}): string {
+  if (post.data?.slug) return post.data.slug;
+  if (post.slug) return post.slug;
+  return post.id.replace(/\.(md|mdx)$/, "");
+}
+
 // We can't directly type the collection data structure with a custom type
 // but we can type the data parameter in the filter function
 
@@ -33,12 +47,15 @@ export async function getPosts({
   sorted = true,
 }: PostFilterOptions = {}): Promise<CollectionEntry<"blog">[]> {
   // Get posts with filters
-  const posts = await getCollection("blog", ({ data, id, slug }) => {
+  const posts = await getCollection("blog", entry => {
+    const { data, id } = entry;
+    const postSlug = getPostSlug(entry);
+
     // Filter by hidden status
     if (!includeHidden && (data as any).hidden) return false;
 
     // Exclude specific slug if provided
-    if (excludeSlug && slug === excludeSlug) return false;
+    if (excludeSlug && postSlug === excludeSlug) return false;
 
     // Language filtering
     if (language !== "all") {

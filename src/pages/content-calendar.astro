@@ -1,6 +1,6 @@
 ---
 import "../styles/global.css";
-import { getPosts } from "@utils/getPosts.ts";
+import { getPosts, getPostSlug } from "@utils/getPosts.ts";
 
 // Hide this utility page on production builds
 if (import.meta.env.PROD) {
@@ -59,7 +59,7 @@ for (const post of allPosts) {
     title: post.data.title,
     lang,
     hidden: !!post.data.hidden,
-    slug: post.slug,
+    slug: getPostSlug(post),
   };
   if (!postsByDate[key]) postsByDate[key] = [];
   postsByDate[key].push(entry);
