@@ -5,9 +5,11 @@ import BlogPost from "@layouts/BlogPost.astro";
 import Layout from "@layouts/Layout.astro";
 import BlogGrid from "@components/BlogGrid.astro";
 import BlogSharingAndReactions from "@components/BlogSharingAndReactions.astro";
+import SuggestEditsOnGithub from "@components/SuggestEditsOnGithub.astro";
 import NewsletterPopup from "@components/NewsletterPopup.astro";
 import JSONLDSchema from "@components/JSONLDSchema.astro";
 import { getPosts, getAllPosts, getRelatedPosts } from "@utils/getPosts.ts";
+import { getPostRawMarkdownUrl } from "@utils/github";
 
 // astro takes care of filtering the blog posts
 export async function getStaticPaths() {
@@ -99,7 +101,7 @@ export const prerender = true;
     type="text/markdown"
     rel="alternate"
     title="Markdown"
-    href={`https://raw.githubusercontent.com/mfyz/mfyz.com/main/src/content/blog/${post.id}`}
+    href={getPostRawMarkdownUrl(post.id)}
   />
   <JSONLDSchema
     type="article"
@@ -131,8 +133,13 @@ export const prerender = true;
     <div class="main-content-wrapper" data-draft-review-content={reviewRevision}>
       <Content />
     </div>
+    <SuggestEditsOnGithub
+      postId={post.id}
+      lang={isTurkish ? "tr" : "en"}
+      variant="footer"
+    />
     <div
-      class="reactions_and_comments_container relative mt-20 border-t border-gray-200"
+      class="reactions_and_comments_container relative mt-12 border-t border-gray-200"
     >
       <div class="absolute -top-4 right-0">
         <BlogSharingAndReactions post={post} isTurkish={isTurkish} />
