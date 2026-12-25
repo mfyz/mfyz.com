@@ -1,0 +1,60 @@
+---
+title: "Bağımlılıksız Vanilla Uygulamalara Kafayı Taktım"
+description: "AI ajanlarından vanilla Node.js ve tek dosyalık HTML ile geliştirme yapmasını istemek nasıl varsayılan alışkanlığıma dönüştü ve kod kalitesi beni neden şaşırttı?"
+date: 2026-03-31
+slug: "bagimliliksiz-vanilla-uygulamalara-kafayi-taktim"
+tags: ["javascript", "web-geliştirme", "vanilla-js", "minimalizm", "no-build", "ai-coding"]
+lang: "tr"
+social_post: |
+  AI ajanlarından vanilla Node.js ve tek dosyalık HTML ile araçlar yazmasını istemeye başladım. Build yok, npm yok, sadece native API'ler. Çıkan kod şaşırtıcı derecede temiz ve bakımı dertsiz. Vanilla kısıtı baya işe yarıyor.
+---
+
+import YouTube from "@components/YouTube.astro";
+
+Bir süredir bağımlılıklara karşı ağır çekimde bir isyan içindeyim. Başta bilinçli bir karar değildi açıkçası. Önce [React'e ihtiyacın olmayabilir](/reacte-ihtiyacin-olmayabilir/) diye yazdım. Sonra [build adımı olmadan 5KB'lık Preact + HTM](/react-best-parts-preact-htm-5kb/) anlattım. Ardından [1KB'lık markdown dönüştürücü snarkdown](/snarkdown-1kb-markdown-renderer/) ve [5KB'lık test aracı uvu](/uvu-sinon-fast-lightweight-testing/) geldi. Her yazı aslında tek bir problemi çözüyordu. Büyük bir felsefe değildi, sadece bir tercihti.
+
+Ama bir noktada fark ettim ki ne zaman küçük bir projeye başlasam ilk refleksim "bu pakete gerçekten ihtiyacım var mı?" diye sormak olmuş. Çoğunlukla cevap hayır çıkıyor. AI kodlama ajanlarıyla çalışmaya başlayınca da bu işi baya uç noktaya taşıdım.
+
+## AI Ajanlarıyla Tamamen Vanilla Gitmek
+
+Claude Code ve benzeri AI ajanlarıyla araçlar geliştirmeye başladığımda promptlarıma açık bir kısıt eklemeye başladım: "vanilla Node.js kullan" ya da "saf HTML/CSS/JS kalsın". Framework yok. Gerçekten kaçınılmaz olmadıkça tek bir npm paketi bile yok.
+
+Başta bunun beni kısıtlayacağını sanmıştım. Etrafta yol gösteren bir framework olmayınca AI'ın dağınık, yapısız bir kod üreteceğini düşünüyordum.
+
+Hiç öyle olmadı.
+
+Çıkan kod tertemiz, düzenli ve okunaklı geliyor. Dosya okuyup bir API'ye istek atan ve çıktı üreten bir Node.js script'inin Express'e falan ihtiyacı yok. `fs`, `https` ve belki `readline` fazlasıyla yetiyor. Hepsi zaten içinde geliyor. AI bunu çok iyi biliyor ve yerli yerinde kullanıyor.
+
+Üstelik ortaya çıkan kod çoğu zaman framework kullanan alternatiflerinden daha sade oluyor çünkü arada gereksiz soyutlama katmanları yok. Neyin çalıştığını açıp doğrudan görüyorsunuz. Sihir yok, takip etmeniz gereken middleware zincirleri yok.
+
+## Tek Dosya Kısıtı
+
+İşi bir adım daha ileri götürdüm. Sadece vanilla değil, tek dosya. Gömülü CSS ve JavaScript içeren tek bir HTML dosyası. Ya da her işi tek başına yapan bir Node.js script'i.
+
+Küçük araçlar ve şirket içi yardımcılar için bu yaklaşım şaşırtıcı derecede iyi çalışıyor. AI bunu gayet temiz hallediyor. Dosya genelde birkaç yüz satırı geçmiyor. Birine göndermek ya da yayına almak istediğimde ise kurulum diye bir dert yok. `package.json` yok, `node_modules` yok, build adımı yok.
+
+Dosyayı açıyorsunuz, çalışıyor.
+
+Şirket içi araçları Slack'ten tek bir `.html` dosyası olarak attığım çok oldu. Karşıdaki kişi dosyayı tarayıcıda açıp hemen kullanıyor. Herkese açık bir URL gerektiğinde de dosyayı doğrudan bir GitHub Pages reposuna bırakıyorum. CI pipeline yok, build action yok, repoda duran tek bir dosya var. Bütün deploy hikayesi bundan ibaret.
+
+## Sanıldığı Kadar Zor Değil
+
+İnsanlar framework'lerin çok büyük bir yükü sırtladığını ve vanilla kodun daha fazla yönlendirme gerektirdiğini varsayıyor. AI ajanlarıyla çalışırken benim deneyimim hiç böyle olmadı.
+
+Tabi ki çıktıyı yine düzeltiyorum, bir yer saparsa yine yönlendiriyorum. Ama aynısı framework kullanan kodlarda da oluyor. AI, vanilla desenlerini en az React ya da Express kadar iyi biliyor. Hatta bazen daha bile iyi biliyor çünkü vanilla JavaScript daha evrensel, daha kararlı ve çok daha uzun zamandır hayatımızda.
+
+Vanilla gitmenin ekstra maliyeti neredeyse sıfır. Buna karşılık tooling kurulumundan ve bağımlılık yönetiminden kurtulmanın sağladığı rahatlık baya gerçek.
+
+## Vanilla Derken Neyi Kastediyorum?
+
+Vanilla derken şunu kastediyorum: build adımı yok, transpilation yok, paket yöneticisi yok, bundler yok. Sadece çalışma ortamının kendisi.
+
+Node.js script'lerinde bu, yerleşik modüller demek: `fs`, `path`, `http`, `crypto`, `readline`. Hepsi elinizin altında ve çoğu script başka hiçbir şeye ihtiyaç duymuyor. Web tarafında ise native tarayıcı API'leri: `fetch`, `localStorage`, `URLSearchParams`. Modern tarayıcıların hepsi bunları destekliyor. Biraz reaktivite lazımsa Preact ve HTM'i CDN'den import edebilirsiniz. Yine build adımı yok.
+
+Stil tarafında düz CSS fazlasıyla iş görüyor. Ya da `<head>` içine tek bir [Pico CSS](/pico-css-the-anti-tailwind-framework-i-actually-enjoy/) `<link>` etiketi bırakıyorsunuz. Kurulum yok, ilk andan itibaren derli toplu görünüyor.
+
+Dönüp dolaşıp geldiğim yer aynı: başlarken sürtünme yok, sonrasında bakım derdi yok. Güvenlik uyarısı yok. Bir kütüphane v2 çıkardı diye bozulan kod yok. Bir yıl sonra dönüp baktığınızda script hala aynen çalışıyor. Yazılımcılarda takıntı dediğin böyle bir şey herhalde. İşi gören en basit çözümün peşinden koşmak.
+
+Bu yazıyı birkaç gün önce yazmıştım; tam dün de en sevdiğim teknoloji YouTuber'larından T3 (Theo Browne), JavaScript şişkinliği, npm bağımlılıklarının yarattığı sorunlar ve çoğu durumda neden vanilla kalmak gerektiği üzerine benim buradaki hislerime çok yakın bir video paylaştı:
+
+<YouTube id="1t-k6-m50Fc" shadow />
