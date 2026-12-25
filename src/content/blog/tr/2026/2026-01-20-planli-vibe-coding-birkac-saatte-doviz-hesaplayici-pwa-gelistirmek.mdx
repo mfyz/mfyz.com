@@ -1,0 +1,134 @@
+---
+title: "Planlı Vibe Coding: Birkaç Saatte Döviz Hesaplayıcı PWA Geliştirmek"
+description: "ASCII mockup'lar ve planlı vibe coding ile mobil öncelikli bir döviz çevirici PWA'yı birkaç saatte nasıl geliştirdim? Detaylı planlamadan canlı uygulamaya giden süreç."
+date: 2026-01-20
+slug: "planli-vibe-coding-birkac-saatte-doviz-hesaplayici-pwa-gelistirmek"
+tags: ["nextjs", "pwa", "typescript", "yan-proje", "tailwindcss", "vibe-coding"]
+lang: "tr"
+social_post: |
+  Geçen hafta kodlamadan önce plan.md hazırlamaktan bahsetmiştim. Bu hafta gerçek bir örnekle geldim.
+
+  Claude Code ile 1 saat planlama yaptım, ilk sürümü 5 dakikada çıkardı. Birkaç saat rötuşla döviz hesaplayıcı PWA bitti.
+---
+
+import ImageZoom from "@components/ImageZoom.astro";
+
+[Geçen hafta kod yazmadan önce plan.md dosyalarına saatler ayırmaktan bahsetmiştim](/plan-md-gucu-kod-yazmadan-once-ai-ile-saatlerce-planlama/). Bu hafta bunun pratikte nasıl işlediğini gerçek bir örnekle göstermek istiyorum.
+
+New York'ta yaşayan bir Türk olarak, Türkiye'ye seyahat ettiğimde sürekli kur çevirmem gerekiyor. Genelde Google'a "500 TRY in USD" falan yazıp geçiyorum. Geçenlerde bunu yine yirminci kez yaparken yakaladım kendimi ve telefonun ana ekranına tam ekran uygulama gibi ekleyebileceğim bir döviz hesaplayıcı PWA'yı vibe-code etmeye karar verdim.
+
+Planlama süreci fiilen şöyle ilerledi.
+
+## Planlama: Claude Code ile Yaklaşık Bir Saat
+
+Claude Code ile yeni bir sohbet açıp plan üzerinde iterasyon yapmaya başladım. Teknoloji tercihleri, mimari kararlar ve kullanıcı deneyimi akışları tek tek masaya yatırıldı. Gerçekten iyi bir çalışma arkadaşı oluyor.
+
+**Teknoloji Yığını Araştırması:** Next.js mi kullansam yoksa düz React mi? Hangi döviz kuru API'si daha mantıklı? Claude'dan seçenekleri karşılaştırmasını istedim. Open Exchange Rates (ücretsiz katman, ayda 1000 istek), Fixer.io (daha pahalı) ve ExchangeRate-API üzerinde durduk. Artıları eksileri belgeleyip Open Exchange Rates'te karar kıldık.
+
+**Mimari Kararlar:** PWA gereksinimleri, offline cache stratejisi ve localStorage şeması. Döviz kurlarını nasıl cache'leyeceğimizi (1 saatlik TTL), ayarları ve geçmişi nerede tutacağımızı, API route'unu nasıl kurgulayacağımızı baştan netleştirdik.
+
+**ASCII Mockup'lar:** İşin en keyifli kısmı burada başladı. Bunları ben çizmedim. Aklımdakini Claude Code'a tarif ettim, o da ASCII mockup'lar üretti. Karşılıklı gidip gelerek ekran düzenini iyice oturttuk:
+
+```
+┌─────────────────────────────────────┐
+│  Settings                Auto-Reset │
+├─────────────────────────────────────┤
+│                                     │
+│    USD ↔ TRY   Rate: 34.52          │
+│    Updated: 5 min ago               │
+│                                     │
+├─────────────────────────────────────┤
+│                                     │
+│  ┌────────────┬───────────────────┐ │
+│  │            │ $1,500 ▶ ₺51,780  │ │  ← USD (bg: blue)
+│  │   1,500    ├───────────────────┤ │  ← INPUT here
+│  │            │ ₺1,500 ▶ $43      │ │  ← TRY (bg: amber)
+│  └────────────┴───────────────────┘ │
+│    ↑ input      ↑ source  ↑ result  │
+│   (editable)    (muted)   (bold)    │
+│                                     │
+├─────────────────────────────────────┤
+│  ┌───────┐ ┌───────┐ ┌────────┐     │
+│  │ +KDV  │ │ -KDV  │ │ +OTV25 │  ...│
+│  └───────┘ └───────┘ └────────┘     │
+│  ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐    │
+│  │ 50  │ │ 100 │ │ 500 │ │1000 │    │
+│  └─────┘ └─────┘ └─────┘ └─────┘    │
+├─────────────────────────────────────┤
+│                                     │
+│  ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐    │
+│  │  7  │ │  8  │ │  9  │ │  C  │    │
+│  └─────┘ └─────┘ └─────┘ └─────┘    │
+│  ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐    │
+│  │  4  │ │  5  │ │  6  │ │  ⌫  │    │
+│  └─────┘ └─────┘ └─────┘ └─────┘    │
+│  ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐    │
+│  │  1  │ │  2  │ │  3  │ │     │    │
+│  └─────┘ └─────┘ └─────┘ │  =  │    │
+│  ┌─────────────────────┐ │     │    │
+│  │          0          │ │     │    │
+│  └─────────────────────┘ └─────┘    │
+│                                     │
+├─────────────────────────────────────┤
+│  History                            │
+│  ─────────────────────────────────  │
+│  100: $100→₺3,452 | ₺100→$2.90  2m  │
+│  50 (+KDV): $59→₺2,036 | ...    5m  │
+└─────────────────────────────────────┘
+```
+
+Bu format yapay zeka ile birlikte çalışmak için resmen biçilmiş kaftan. İkimiz de bakıp anında anlıyoruz ve değiştirmesi çok kolay. Claude ASCII çizimi güncelliyor, ben inceleyip değişiklik öneriyorum, sonra tekrar bakıyoruz. Geçmiş bölümü mü ekleyelim? Claude hemen mockup'a ekliyor. Bir butonun yerinden emin değil miyim? ASCII üzerinde kaydırıp nasıl durduğuna bakıyoruz.
+
+Bu mockup tüm kullanıcı deneyimini netleştirdi: çift yönlü gösterim, Türkiye'deki vergi hesapları için çarpan butonları (+KDV %18, -KDV, +OTV25 %25) ve hızlı tutar kısayolları. Tam ihtiyacım olan şeyler, fazlası yok.
+
+Ayarlar ekranını, localStorage şemasını ve hatta döviz kuru API'si çökerse ne olacağı gibi edge case'leri bile bu aşamada konuştuk.
+
+Her karar içime sinene kadar sadece [plan.md dosyası](https://github.com/mfyz/trcalc/blob/main/plan.md) üzerinde yaklaşık bir saat harcadım. Teknoloji tercihleri yazılıydı, özellik kapsamı belliydi, arayüz çizilmişti ve veri yapıları tanımlanmıştı.
+
+## Uygulama: 5 Dakikada İlk Sürüm
+
+Plan netleşince kodlama kısmı çocuk oyuncağına döndü. Claude'a "implement plan.md" dedim ve girişti. İlk çalışan sürüm 5 dakikanın altında ayağa kalktı. Open Exchange Rates'e proxy yapan API route'u, temel hesap makinesi arayüzü ve çift yönlü kur dönüşümü hazırdı.
+
+Sonraki birkaç saatte de acele etmeden rötuşları yaptım. Vergi çarpan butonlarını ekledim, mobil düzeni cilaladım, dark mode getirdim, PWA manifest ve service worker ayarlarını yaptım, bir de otomatik sıfırlamalı geçmiş takibi ekledim.
+
+Kod yazarken neredeyse hiç karar vermek zorunda kalmadım çünkü kararların hepsi önceden verilmişti. Offline destek olacak mı? Planda zaten var. Ayarlar sayfası nasıl görünecek? ASCII ile çizildi. Geçmiş nerede saklanacak? localStorage şeması dokümante edilmiş durumda.
+
+<ImageZoom
+  src="/images/blog/2026/trcalc-screenshot.jpg"
+  alt="Çift yönlü kur dönüşümü gösteren TRCalc döviz hesaplayıcı arayüzü"
+  border={true}
+/>
+
+Pazar sabahı olduğunda uygulama Vercel'e deploy edilmiş, telefonumun ana ekranına yerleşmişti. Next.js 16, TypeScript, Tailwind v4 ve Open Exchange Rates API. Mimari alabildiğine basit: API route kurları proxy'liyor, istemci localStorage'da cache'liyor ve state tamamen istemci tarafında yönetiliyor. Veritabanı yok, auth yok.
+
+## ASCII Mockup'lar Neden Bu Kadar İyi İşe Yarıyor?
+
+Claude Code ile istediğim arayüz üzerine sohbet ederken başta sadece sözel tarif ediyordum. Sonra "Bunun ASCII olarak nasıl görüneceğini çizer misin?" diye sordum. Çıktıyı görünce açıkçası şaşırdım; hem çok düzgün görselleştirdi hem de üzerinde değişiklik yaparken hiç zorlanmadı. Normalde arayüz taslakları için Excalidraw veya benzeri araçları severim ama ASCII çok daha hızlı ve iterasyon yapması çok daha rahat. Özellikle yapay zeka ajanlarıyla çalışırken.
+
+ASCII mockup beklemediğim bir fayda daha sağladı: doğası gereği kısıtlı olduğu için beni mobil öncelikli düşünmeye zorladı. Süslü şeylere kaçamıyorsunuz, elinizde sadece kutular ve metin var. Bu kısıt bütün tasarımı şekillendirdi. Mobil tasarım ve ASCII mockup ikilisi gerçekten çok iyi anlaşıyor.
+
+Bunun dışında ASCII, yapay zeka ile ortak çalışmak için harika bir ortam. Claude herhangi bir harici araç gerekmeden üretebiliyor, değiştirebiliyor ve üzerinde tartışabiliyor. Figma yok, ekran görüntüsü yok, çizim aracı yok. Hem insanın hem de yapay zekanın kolayca düzenleyebildiği düz metin.
+
+Planlama sürecinin tamamına [GitHub'daki plan.md dosyasından](https://github.com/mfyz/trcalc/blob/main/plan.md) göz atabilirsiniz. Teknoloji karşılaştırmaları, hem hesap makinesi hem ayarlar ekranı için detaylı arayüz mockup'ları, localStorage şeması, API yapısı ve hatta mobil öncelikli tasarım notları orada duruyor.
+
+## Sonuç
+
+Türkiye seyahati planlarken ya da seyahat sırasında bu uygulamayı günde birkaç kez kullanıyorum. Tam olarak kendi problemimi çözüyor çünkü kendi problemime göre planlayıp tam o çözümü inşa ettim. Başkaları için çok niş bir araç olabilir, zaten bu yazının konusu uygulamanın kendisi değil, süreç.
+
+Temel özelliklerin tamamı doğrudan mockup'tan çıktı:
+
+- **Çift yönlü gösterim:** Rakamı bir kez yazıyorsunuz, aynı anda hem USD→TRY hem TRY→USD sonucunu görüyorsunuz.
+- **Vergi butonları:** Hızlı hesaplar için +KDV (%18), -KDV ve +OTV25 butonları.
+- **Hızlı tutarlar:** Sık kullanılan tutarları (50, 100, 500, 1000) tek dokunuşla çevirme.
+- **Otomatik sıfırlama:** Başka uygulamaya geçip geri döndüğünüzde bir sonraki tuşa basışınız mevcut hesabı geçmişe kaydedip ekranı temizliyor.
+- **PWA:** Ana ekrana ekleniyor, offline çalışıyor, native uygulama gibi hissettiriyor.
+
+Gereksiz özellik kalabalığı yok. Başkalarının ne isteyebileceğini tahmin etmeye çalışmak yok. Sadece problem belli, çözüm ASCII olarak çizilmiş, sonra da gerçeğe dönüştürülmüş.
+
+İlginizi çekerse projenin tamamı [GitHub'da açık kaynak](https://github.com/mfyz/trcalc). Döviz dönüşümü ya da vergi hesaplarıyla sık uğraşıyorsanız fork'layıp kendinize göre uyarlayabilirsiniz. Para birimlerini değiştirin, vergi oranlarını güncelleyin, hızlı tutarları özelleştirin.
+
+Planlı vibe coding dediğim şey tam olarak bu. Yapay zeka ile bir saat planlama yap, beş dakikada ilk sürümü çıkar, sonra da rahat rahat cilala.
+
+Bu yaklaşımı artık en az bir düzine kez tekrarladım; dolayısıyla yapay zeka kodlama araçlarıyla bir fikri hayata geçirmek için baya sağlam bir yöntem olduğunu gönül rahatlığıyla söyleyebilirim. Siz ne düşünüyorsunuz?
+
+Bu yazının en güzel kısmını sona sakladım. Bütün bunları yaparken bilgisayarımı hiç açmadım. Güneşin altında kahvemi yudumlayıp çocukların oyun oynamasını izlerken her şeyi iPhone'umdan yaptım. Yoldayken kurduğum düzeni ve Claude Code'u telefondan nasıl kullandığımı anlatan devam yazısı da yakında geliyor.
