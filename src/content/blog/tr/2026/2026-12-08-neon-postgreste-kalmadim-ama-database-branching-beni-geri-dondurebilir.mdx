@@ -1,0 +1,55 @@
+---
+title: "Neon Postgres'te kalmadım ama database branching beni geri döndürebilir"
+description: "Neon Postgres'e geçmek çok kolaydı ama hobi projem için öngörülebilir maliyetli bir VPS kazandı. Database branching ve agent araçları bu dengeyi değiştirebilir."
+date: 2026-12-08
+slug: "neon-postgreste-kalmadim-ama-database-branching-beni-geri-dondurebilir"
+tags: ["neon", "postgres", "agents", "vercel", "self-hosting"]
+lang: "tr"
+social_post: |
+  Öngörülebilir maliyet için tekrar VPS'e döndüm ama Neon Postgres hala radarımda. Paralel agent'larla çalışırken database branching çok mantıklı duruyor; her deneme kendi verisiyle ilerliyor.
+---
+
+Bir hobi projem için [Neon Postgres](https://neon.com/) denedim ve geçiş gerçekten çok kolay oldu. Son dönemde ayağa kaldırdığım birçok proje için otomatik ölçeklenme (autoscaling) ve kullanılmadığında sıfıra inme (scale to zero) fikri çok hoşuma gidiyor. Bazıları ara sıra kullanılıyor, bazıları bir süre hiç dokunulmadan duruyor.
+
+Fakat bu projede fatura istediğimden fazla dalgalandı. Neon'un veritabanı maliyeti bir ay 30-40 dolar civarına çıktı, sonra 5-10 dolara indi. Aynı uygulama 5 dolarlık bir DigitalOcean sunucusunda gayet stabil çalışıyordu ve performans tarafında kayda değer bir fark da görmedim.
+
+Neon'u genel bir hüküm verecek kadar uzun süre kullanmadım. Bu tek ve küçük bir iş yüküydü, bu dalgalanmalara tam olarak neyin sebep olduğunu anlayacak kadar kullanım detayına da inmedim. Ama o uygulama için bu ekstra belirsizlik değecek gibi durmuyordu.
+
+Ben de [Coolify ile yönettiğim bir VPS'e geri döndüm](/my-coolify-experience-after-a-year/). İhtiyacım için öngörülebilir bir fatura daha iyi çalıştı.
+
+## Database branching tekrar ilgimi çekiyor
+
+Database branching fikri gerçekten harika. Paralel çalışan agent'larla ne kadar çok iş yaparsam gözüme o kadar kullanışlı görünmeye başlıyor.
+
+Her agent'ın kendi Git branch'i ve preview deployment'ı olabiliyor. Ama hepsi aynı geliştirme veritabanına bağlıysa, bir denemedeki şema değişikliği diğerini bozabiliyor. Kod izole ama üzerinde çalıştıkları veri ortak kalıyor.
+
+```mermaid
+flowchart TD
+    Main[Main database]
+    Main -->|Copy-on-write branch| A
+    Main -->|Copy-on-write branch| B
+
+    subgraph A[Agent A · Add subscriptions]
+        CodeA[Code branch + preview]
+        DBA[(Database branch A)]
+        CodeA --- DBA
+        DBA --> ChangeA[Try a new billing schema]
+    end
+
+    subgraph B[Agent B · Improve search]
+        CodeB[Code branch + preview]
+        DBB[(Database branch B)]
+        CodeB --- DBB
+        DBB --> ChangeB[Test a different index]
+    end
+```
+
+Her deneme, diğerlerini ya da ana veritabanını etkilemeden kendi veritabanı üzerinde değişiklik yapabiliyor.
+
+Neon'un [veritabanı branch'leri](https://neon.com/docs/introduction/branching) izole, copy-on-write klonlar olarak çalışıyor. Bir agent, başka bir agent'ın kullandığı veritabanına dokunmadan kendi branch'inde migration deneyebiliyor. Bu da yapılan denemeyi, veriye etkisiyle birlikte baştan sona incelemeyi kolaylaştırıyor.
+
+[Vercel entegrasyonu](https://neon.com/docs/guides/vercel-managed-integration) her preview deployment için ayrı bir veritabanı branch'i açıp bağlantı değişkenlerini otomatik olarak verebiliyor. Dolayısıyla incelediğim preview ortamı, tam olarak baktığım koda karşılık gelen bir veritabanı durumuyla ayağa kalkıyor.
+
+Ayrıca agent'ların branch yönetmesi ve geliştirme veritabanlarıyla çalışması için [resmi bir Neon MCP sunucusu](https://neon.com/docs/ai/neon-mcp-server) da var. Tabi deneme bittiğinde geçici branch'lerin temizlenmesini isterim, yoksa elde bir sürü bakım isteyen ortam birikir.
+
+Bu iş akışını henüz pratiğe dökmedim. Ama Neon'a tekrar dönmem için çok daha ikna edici bir sebep. Sabit bir hobi uygulaması için VPS'imden memnunum. Aynı anda birkaç deneme birden koşturduğumda ise her biri için ayrı bir veritabanı branch'i olması artık yerini hak etmeye başlıyor.
