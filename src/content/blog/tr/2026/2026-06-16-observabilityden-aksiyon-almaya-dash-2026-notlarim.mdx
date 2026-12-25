@@ -1,0 +1,108 @@
+---
+title: "Observability'den Aksiyon Almaya: DASH 2026 Notlarım"
+description: "Datadog DASH 2026'da benim için iki şey öne çıktı: agentic otomasyon artık döngüyü aksiyonla kapatıyor ve agent observability gerçek bir operasyon disiplinine dönüşüyor."
+date: 2026-06-16
+slug: "observabilityden-aksiyon-almaya-dash-2026-notlarim"
+tags: ["datadog", "ai", "agents", "observability", "otomasyon"]
+lang: "tr"
+social_post: |
+  Datadog DASH 2026'da aklımda iki şey kaldı: agentic otomasyon artık sadece tespit değil güvenli aksiyon aşamasına geçiyor ve agent observability gerçek bir operasyon disiplinine dönüşüyor.
+---
+
+import ImageZoom from "@components/ImageZoom.astro";
+
+Bu yıl Datadog DASH konferansına katıldım ve uzun duyuru listesinden ziyade iki şey kafamda yer etti.
+
+Birincisi, Datadog'un AI tarafındaki işi açıkça "ne olduğunu anlamama yardım et" noktasından "her adımda benim girmeme gerek kalmadan bunu güvenle düzeltmeme yardım et" noktasına kayıyor. İkincisi ise agent observability geçen seneye göre baya olgunlaşmış görünüyor. Bir moda kavram gibi değil, agent'lar production sistemlere dokunacaksa ekiplerin gerçekten ihtiyaç duyacağı bir operasyon disiplini gibi duruyor.
+
+Bu ikisinin bir araya gelmesi ilginç.
+
+Observability her zaman sinyalden anlama giden yolu kısaltmakla ilgiliydi. DASH 2026 duyuruları o yolu yine kısalttı ama bu kez farklı bir yerden: artık döngü aksiyonu da içine almaya başlıyor.
+
+## Döngü kapanıyor
+
+Geleneksel incident akışı genelde şöyle ilerler:
+
+1. Bir şey bozulur.
+2. Monitoring bunu yakalar.
+3. Bir insan dashboard'lara, loglara, trace'lere, deploy geçmişine ve son değişikliklere bakar.
+4. Ne yapılacağına karar verir.
+5. Düzeltmeyi uygular ya da başka bir ekiple koordine olur.
+
+Bu akış hepimize tanıdık ama bir yandan da devir teslimlerle dolu. Can sıkan kısım her zaman araştırmanın kendisi değil. Bağlam değiştirmek (context switching), "bunun sahibi kim?" sorusu, zaten bilinen bir arıza için aynı düzeltmeyi tekrar tekrar yapmak ve cevabı bilmekle uygulamak arasındaki o bekleme süresi insanı yoruyor.
+
+Datadog'un [Bits Infrastructure Operations](https://www.datadoghq.com/blog/bits-infrastructure-operations/) özelliği bu geçişi benim için somut hale getirdi. Altyapı sorunlarını belirli güvenlik sınırları içinde tespit etmek, araştırmak ve düzeltmek üzerine kurulmuş. Sadece muhtemel sebebi göstermekle ya da güzel bir özet yazmakla kalmıyor. Sistemin yeterli güveni ve izni varsa doğrudan düzeltmeye doğru ilerliyor.
+
+Yeni hissettiren kısım burası.
+
+Önemli detay da bu sınırlandırma modeli. Bits otomatik aksiyonu sadece ekibin tanımladığı sınırlar içinde alabiliyor. Daha riskli durumlarda araştırmayı ve çözüm planını hazırlayıp onay istiyor. Bu yaklaşım, genel geçer bir "AI production'ı düzeltiyor" hikayesinden çok daha ilginç.
+
+<ImageZoom
+  src="/images/blog/2026/datadog-dash-bits-memory-investigation.webp"
+  alt="Önceki incident hafızasını kullanarak muhtemel kök nedeni doğrulayan Bits inceleme ekranı"
+  width={1200}
+  height={675}
+/>
+
+Agent'ların kafasına göre production'da değişiklik yapmasını istemem.
+
+Ama sınırlar net olduğunda, sıkıcı, tekrar eden ve iyi anlaşılmış operasyon işlerini agent'ların halletmesini kesinlikle isterim.
+
+## Ürünün kendisi aslında güvenlik sınırları
+
+Üzerine düşündükçe şunu daha net görüyorum: güvenlik sınırları sadece bir emniyet eklentisi değil, bu işleri kullanılabilir kılan asıl ürün yüzeyi.
+
+Kısıtı olmayan otonomi sadece bir demoya dönüşür. Kapsamlı yetki sınırları, onay akışları, denetim geçmişi (audit history) ve rollback düşüncesi olan otonomi ise gerçek bir operasyon aracıdır.
+
+Bu yaklaşım DASH boyunca farklı ağızlardan duyduğum bir ilkeyle de birebir örtüşüyor: önce deterministik yöntemler. Bir iş akışı sabit kurallarla, net bir politikayla ya da düz bir otomasyon scriptiyle çözülebiliyorsa öyle çözün. Her adım için agent gerekmiyor.
+
+Agent'ı hak ettirin.
+
+LLM'i belirsizlik olan yerde kullanın: gürültülü bağlamı yorumlamak, hipotezleri karşılaştırmak, farklı sistemlerdeki belirtileri birbirine bağlamak, tradeoff'ları açıklamak ve bir çözüm planı çıkarmak gibi işlerde. Deterministik kontroller deterministik kalsın. Yetki sınırları açık olsun.
+
+Çoğu AI aracı tam burada hata yapıyor. Çok hızlı şekilde "her şeyi agent yapsın" noktasına zıplıyorlar. Daha sağlam model ise altta sıkıcı ve öngörülebilir olmak, zekayı sadece gerçekten gerektiği yerde devreye sokmak.
+
+## Agent observability büyüyor
+
+Benim için ikinci büyük çıkarım agent observability tarafı oldu.
+
+Daha fazla ekip agent geliştirdikçe asıl zor soru "agent bu görevi yapabiliyor mu?" olmaktan çıkıp "agent tam olarak ne yaptı, neden yaptı ve sonuç iyi miydi?" sorusuna dönüyor.
+
+Datadog bir süredir LLM ve agent observability üzerine çalışıyordu ama bu yıl resim çok daha derli toplu göründü. [DASH 2026 özet yazılarında](https://www.datadoghq.com/blog/dash-2026-new-feature-roundup-keynote/) Agent Observability, Patterns, Bits Evals ve daha geniş agentic yığından bahsediyorlar. Dikkat çeken taraf, bunların sadece geliştirici debug aracı olmaması. Doğrudan production operasyon araçları olarak konumlanıyorlar.
+
+Normal yazılımlarda trace, metrik, log, alarm, dashboard ve deployment korelasyonu bekleriz. Agent'lar da aynı muameleyi hak ediyor ama şekli biraz farklı.
+
+Adımları görmeniz gerekiyor. Tool çağrılarını görmeniz gerekiyor. Agent nerede dallandı, nerede tekrar denedi, nerede döngüye girdi ya da vazgeçti bunları bilmeniz lazım. Maliyet ve gecikmeyi anlamanız, değerlendirmeleri (eval) de gerçek production davranışına bağlamanız gerekiyor.
+
+<ImageZoom
+  src="/images/blog/2026/datadog-dash-network-config-rollback.webp"
+  alt="Agent talimatlarını, uygulanan düzeltmeyi ve konfigürasyon farkını gösteren Datadog ağ konfigürasyonu rollback ekranı"
+  width={1200}
+  height={634}
+/>
+
+Bits'in inceleme arayüzü de baya aklımda kaldı. Farklı hipotezleri paralel dallarda değerlendiren adım adım akış, bu tür bir araştırmanın hissettirmesi gereken şeyin tam karşılığı. Bir agent akıl yürütme sürecini tek bir sihirli cevabın arkasına saklamamalı. Bir insanın o yolu inceleyebileceği kadar açık bir yapı sunmalı.
+
+Bu tasarım yaklaşımı incident yanıtının da ötesine geçiyor. Production'a yakın çalışan her ciddi agent workflow'unun bu tarz bir inceleme yüzeyine ihtiyacı olacak.
+
+## Asıl sinyal ciddiyet düzeyi
+
+DASH'ten çıkan en güçlü sinyal Datadog'un AI özellikleri eklemiş olması değildi. Artık herkes AI özelliği ekliyor.
+
+Daha güçlü sinyal, Datadog'un agent'lar etrafındaki operasyonel döngüyü kapatmaya çalışması: tespit et, araştır, aksiyon al, gözlemle, değerlendir ve iyileştir.
+
+Yön olarak doğru yer burası.
+
+Agent'lar her iş akışının yerini almamalı. Birçok akış deterministik kalmalı. Birçok production değişikliği yine insan onayı gerektirmeli. Ama incident incelemesi, release doğrulaması, tekrarlayan düzeltmeler ve triage gibi dağınık operasyon işlerinde araçlar artık inandırıcı görünmeye başladı.
+
+DASH'i farklı hissettiren bir diğer şey de yüksek riskli kurumların bu işi ne kadar ciddiye aldığını görmekti. NASDAQ, büyük bankalar, bahis platformları ve diğer kritik altyapı ekipleri oyuncak demolar değil, gerçek agent workflow'ları gösteriyordu.
+
+Bu durum işin nereye gittiğine dair baya şey söylüyor.
+
+Agent'lar etrafında yeni bir yazılım mühendisliği ölçeği oluşuyor. Olay sadece daha fazla kod yazmak ya da daha fazla özet üretmek değil. Karmaşık sistemleri, ciddi şirketlerin gerçekten güvenebileceği düzeyde hassasiyet, bağlam, denetlenebilirlik ve kontrolle işletebilmek.
+
+Datadog gibi araçların önemi de tam burada ortaya çıkıyor. Agent'lar bu ölçekte çalışacaksa observability sonradan eklenen bir detay olamaz. Doğrudan işletim modelinin bir parçası olması gerekiyor.
+
+Datadog'u uzun zamandır severim, DASH bunu neden sevdiğimi tekrar hatırlattı. Kenarlara birkaç AI özelliği iliştirmekle yetinmiyorlar; agentic operasyonlar gerçek production işine dönüştüğünde ekiplerin ihtiyaç duyacağı kontrol düzlemini inşa ediyorlar.
+
+Çalıştığım kurumun Datadog'un güçlü kullanıcılarından biri olması da benim için güzel bir şans. Kendi ekibime de ayrıca helal olsun. Konferansta en fazla konuşmacı çıkaran şirket bizdik, etrafımda bu işlerin ne kadar derinlemesine döndüğünü gösteren baya güzel bir işaret.
