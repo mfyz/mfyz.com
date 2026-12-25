@@ -1,0 +1,230 @@
+---
+title: "Ölçeklenebilir CSV Importer Tasarımı: İyi Bir Importer Ne Yapmalı?"
+description: "İyi bir CSV importer basit bir dosya yükleme formu değildir. Kullanıcının kirli veriyi inceleyip düzeltmesine, doğrulamasına ve ancak sonra içeri almasına izin veren aşamalı bir iş akışıdır."
+date: 2026-04-21
+slug: "olceklenebilir-csv-importer-tasarimi-iyi-bir-importer-ne-yapmali"
+tags: ["csv", "ux", "veri", "import", "admin-tools"]
+lang: "tr"
+social_post: >-
+  Çoğu CSV importer fazla basit kalıyor: dosyayı yükle, hata al, tekrar dene.
+  İyi bir importer veriyi önce staging'e almalı, önizleme ve düzeltme sunmalı,
+  doğruladıktan sonra içeri aktarmalı. Asıl özellik güven.
+---
+
+import ImageZoom from "@components/ImageZoom.astro";
+
+Çoğu CSV importer insana resmen tuzak gibi hissettiriyor.
+
+Dosyayı yüklüyorsunuz. Uygulama biraz düşünüyor. Sonra iki şeyden biri oluyor: ya her şeyi içeri basıyor ve siz sessizce veritabanına ne kadar hasar verdiğinizi merak ediyorsunuz, ya da muğlak bir hata listesi fırlatıp sizi tekrar Excel'e geri gönderiyor.
+
+Bu akış ufak yan projelerde idare eder. Ama veri biraz kirli olduğunda, dosya biraz büyüdüğünde ya da iş kuralları karmaşıklaşmaya başladığında o yapı anında dağılıyor.
+
+Gerçek dünyadaki import dosyaları da neredeyse her zaman kirli geliyor.
+
+Tutarsız tarih formatları çıkabiliyor. Bazı ID'lerin başında sıfır oluyor, bazılarının ortasında tire. Tekrarlanan satırlar, sistemde karşılığı olmayan hesaplar, her ay yeri değişen kolonlar derken iş çığırından çıkıyor.
+
+Dolayısıyla bence iyi bir importer bambaşka bir yaklaşımla çalışmalı.
+
+Basit bir dosya yükleme formu gibi davranmak yerine, dışarıdan gelen kirli veriyi içeride güvenilir veriye dönüştüren kontrollü bir iş akışı sunmalı.
+
+Yanlış zihinsel model şöyle:
+
+```text
+CSV file -> parse -> import
+```
+
+Olması gereken model ise şu:
+
+```text
+CSV file -> stage -> preview -> validate -> fix -> revalidate -> commit
+```
+
+Bu ekstra adımlar bürokrasi olsun diye eklenmiyor. Importer'a güven duymanızı sağlayan şey tam olarak bu yapı.
+
+Yazı boyunca basit bir örnek üzerinden gidelim. Bir atıştırmalık markası için aylık toptan satış verilerini içeri aktardığınızı varsayalım. Her ay perakende iş ortakları CSV dosyaları gönderiyor. Kimi `03/01/26` yazıyor, kimi `1/3/26`. Bazıları mağaza ID'lerini tireli gönderiyor, bazıları sadece mağaza adını yazıyor. Arada tekrarlanan satırlar var, bir de sisteminizde henüz kaydı olmayan mağazalara işaret eden satırlar çıkıyor.
+
+Bu artık basit bir parsing problemi olmaktan çıktı. Bu doğrudan bir veri uzlaştırma (reconciliation) problemi.
+
+Yıllar içinde bir sürü importer geliştirdikten (aralarında baya kötü olanlar da vardı) sonra çıkardığım dersler şunlar.
+
+## 1. Veriyi önce staging alanına alın
+
+İyi bir importer'ın yapması gereken ilk şey, veriyi *içeri almamak*.
+
+Yüklenen satırları gerçek uygulama tablolarından ayrı bir staging alanında tutmalısınız. Veriyi doğrudan production tablolarına yazdığınız anda güvenli inceleme adımını kaybediyorsunuz. Ondan sonra yapılan her ufak hata doğrudan temizlik işine dönüşüyor.
+
+Sürekli dönüp geldiğim temel kural şu:
+
+**İyi bir importer kullanıcıdan yüklemeye körü körüne güvenmesini istemez. Önce onu inceleyebileceği bir alan sunar.**
+
+## 2. Import sürecini tek bir istek gibi değil, oturum (session) gibi ele alın
+
+Import işlemleri genelde uzun sürer. Binlerce satır, birden fazla doğrulama turu ve sürecin ortasında karar vermesi gereken bir insan işin içindedir.
+
+Bu yüzden iyi bir importer tek bir HTTP isteği gibi davranmamalı, bir oturum (session) mantığıyla çalışmalıdır. Oturumu baştan oluşturun, durumunu sunucuda saklayın ve sayfa yenilendiğinde arayüzün kaldığı yerden devam edebilmesini sağlayın.
+
+Bu detay dışarıdan göründüğünden çok daha kritik.
+
+Bazen bir import dosyasını toparlamak iki dakikalık bir iş olmuyor, baya zaman alabiliyor. Bir kişi dosyayı yüklüyor, başka biri şüpheli satırları inceliyor, araç içinde birkaç düzeltme yapılıyor, sonra doğrulama tekrar çalışıyor. Ürün bunu öyle modellemese bile pratikte bu zaten bir oturum.
+
+Bu süreç kırılgan veya tek kullanımlık hissettiriyorsa, backend teknik olarak "doğru" çalışıyor olsa bile importer başarısız olmuş demektir.
+
+Kaldığın yerden devam edebilmek (resumability) doğrudan UX'in bir parçası.
+
+## 3. Önizleme ekranını gerçek bir çalışma alanına dönüştürün
+
+Önizleme dediğin şey beş satırlık minik bir örnek tablo ve yanında yeşil bir tik işareti olmamalı.
+
+Önizleme ekranı kullanıcının güvenini kazanacaksa gerçek bir çalışma alanı gibi davranmalı. Staging'deki gerçek satırları gösterin. İnsanların sıralama, filtreleme ve sayfalama yapabilmesine izin verin. Temiz satırları, uyarıları ve hataları net şekilde ayırın.
+
+Birçok importer tam burada fazla yüzeysel kalıyor. Dosyayı parse ediyor, belki birkaç sorunu yakalıyor, sonra kullanıcıya gerçekten kontrol edebileceği bir alan vermeden "her şey yolunda" diyor.
+
+Halbuki operasyonu yürüten kişiler soyut bir doğruluk kavramıyla düşünmezler. Triage (önceliklendirme) mantığıyla düşünürler.
+
+Kaç satırın bozuk olduğunu, ne tip problemler çıktığını ve sorunlu satırları hızlıca ayırıp ayıramayacaklarını görmek isterler. İyi bir önizleme bu sorulara saniyeler içinde cevap vermeli.
+
+Bir importer'dan beklediğim temel görünüm bu: staging'deki gerçek satırları, net durum etiketlerini ve neler olup bittiğini anlayacak kadar yoğunluğu bir arada sunan gerçek bir önizleme tablosu.
+
+<ImageZoom
+  src="/images/blog/2026/scalable-csv-importers/preview-table.jpg"
+  alt="Doğrulama ve nihai aktarım öncesinde staging aşamasındaki satırları gösteren önizleme tablosu"
+  width={1600}
+  height={931}
+/>
+
+Filtreleme de tam bu noktada inceleme deneyiminin ayrılmaz bir parçası oluyor. İnsanlar bütün dosyayı gözle taramak yerine sadece ilgilendikleri satırlara odaklanabilmeli.
+
+<ImageZoom
+  src="/images/blog/2026/scalable-csv-importers/filtering-preview.jpg"
+  alt="Yalnızca belirli koşullara uyan satırları önizlemek için kullanılan importer filtreleme arayüzü"
+  width={1600}
+  height={362}
+/>
+
+## 4. Doğrulama kurallarını çalıştırmadan önce yapılandırılabilir yapın
+
+Bazı import kuralları evrensel doğrular değildir, tamamen iş kararlarıdır.
+
+Aylık satış örneğimize dönelim. Gelen dosyadaki tarihler belirsiz olabilir. `03/04/26` tarihi 4 Mart mı, yoksa 3 Nisan mı? Bazı dosyalarda anlamsız yer tutucu ID'ler olabilir ve başka bir alandan yedek değer üretmek isteyebilirsiniz. Tekrarlanan satırlar varsayılan olarak engellenmeli ama ara sıra operatörün bunlara izin vermesi gerekebilir.
+
+Bunlar "backend uygulama detayı" sayılmaz. Bunlar doğrudan import sırasında verilmesi gereken kararlardır.
+
+Dolayısıyla importer bu seçenekleri doğrulama başlamadan önce açıkça sunmalı. Tarih okuma modu, tekrarlanan kayıtların nasıl ele alınacağı ya da eksik mağazaların otomatik açılıp açılmayacağı koda gömülü gizli dallar yerine görünür ayarlar olmalı.
+
+Doğrulama adımı sadece iş bittikten sonra ekrana dökülen kırmızı bir hata duvarı olmamalı; kuralları önceden görülebilen, ayarlanabilir bir aşama olmalı.
+
+Kastettiğim doğrulama paneli tam olarak şöyle bir şey. Operatörler, importer veriyi yargılamadan önce staging satırlarının nasıl dönüştürüleceğini buradan belirleyebiliyor.
+
+<ImageZoom
+  src="/images/blog/2026/scalable-csv-importers/validation-options.jpg"
+  alt="Doğrulama öncesinde önceden tanımlı dönüşüm ayarlarını içeren importer doğrulama seçenekleri paneli"
+  width={1412}
+  height={542}
+/>
+
+## 5. Doğrulama (validation) ile kesinleştirmeyi (commit) birbirinden ayırın
+
+Kulağa çok bariz geliyor ama hala bu iki adımı birbirine karıştıran bir sürü araç var.
+
+Doğrulama şu soruya cevap vermeli:
+
+> "Bunu içeri alırsak ne olacak?"
+
+Kesinleştirme (commit) ise şuna cevap vermeli:
+
+> "Tamam, şimdi işlemi yap."
+
+Bu ayrım aracın bütün hissini değiştiriyor.
+
+Kullanıcılar yan etkisi olmadan doğrulama çalıştırabildiklerini bildiklerinde deneme yapmaya, varsayımlarını test etmeye ve sorunları düzgünce çözmeye çok daha istekli oluyorlar. Doğrulama işlemi yazma operasyonuyla iç içe geçtiğinde ise insanlar gayet haklı olarak çekingen davranıyor.
+
+Importer yeni kayıtlar oluşturmadan önce güven oluşturmalı.
+
+## 6. Düzeltmeyi iş akışının parçası haline getirin
+
+Zayıf bir importer ile güçlü bir importer arasındaki en büyük farklardan biri bu.
+
+Zayıf bir importer şunu der:
+
+"137 tane hatalı satır var. Git CSV'ni düzelt, tekrar gel."
+
+Güçlü bir importer ise şunu der:
+
+"Satırlar burada. İstersen hemen buradan düzelt. Sonra doğrulamayı tekrar çalıştır."
+
+Operasyon açısından aradaki konfor farkı dağlar kadar.
+
+Satır içi düzeltme özellikle ufak hatalarda hayat kurtarıyor. Tek bir satırdaki yanlış tarih, eksik bir mağaza adı, gereksiz karakterler içeren bir ID ya da eşleşmeyi bozan ufak bir yazım hatası gibi durumlarda kullanıcıyı dışarı atmaya hiç gerek yok.
+
+Kullanıcı her seferinde uygulamadan çıkıp elektronik tabloyu açmak, satırı düzeltmek, yeni dosya kaydetmek, tekrar yüklemek, kolonları yeniden eşleştirmek ve baştan doğrulamak zorunda kalıyorsa o araç yükü azaltmıyor, aksine ekstra iş çıkarıyor.
+
+Önizleme ekranında düzeltme desteğini verdiğinizde bir sonraki adım kendiliğinden geliyor:
+
+**değişikliği kaydet, sonra o satırı ya da tüm import'u yeniden doğrula.**
+
+Importer'ın gerçekten sağlam hissettirmeye başladığı yer tam olarak bu geri bildirim döngüsü.
+
+## 7. Hata raporlaması sadece debug için değil, triage için de çalışmalı
+
+Satır bazlı devasa bir hata listesi teknik açıdan işe yarar ama operasyonel olarak hiç kullanışlı değildir.
+
+Çok daha iyi bir yaklaşım şu: temiz, uyarılı ve hatalı satırları sayın; hataları türlerine göre gruplayın ve o grupları tıklanabilir yapın. Böylece arayüz ekrana 2.000 satır mesaj dökmek yerine "12 satırda geçersiz tarih var, 8 tekrar eden kayıt var, 4 eşleşmeyen mağaza var" diyebilir.
+
+Bunun üzerinden akıl yürütmek çok daha kolay. Üstelik kullanıcıya bu import'un beş dakikalık ufak bir temizlikle mi biteceğini, yoksa işlemi tamamen durdurmak mı gerektiğini ilk bakışta söyler.
+
+Bu tip özet ekranları çok işe yarıyor çünkü devasa bir dosyayı bir insanın hızlıca kavrayabileceği hale getiriyor.
+
+<ImageZoom
+  src="/images/blog/2026/scalable-csv-importers/validation-status-summary.jpg"
+  alt="Gruplanmış importer hatalarını ve satır sayılarını gösteren doğrulama durum özeti"
+  width={1484}
+  height={606}
+/>
+
+## 8. Yeni dosyalar eklendiğinde kolon eşleştirmesini tekrar kullanın
+
+Gözden kaçması çok kolay ama gerçek iş akışlarında etkisi baya yüksek bir konu.
+
+Kolon eşleştirmek (mapping) zor bir iş değil, sadece sıkıcı. Operatörler benzer yapıdaki birden fazla dosyayı yüklerken her seferinde aynı eşleştirmeyi baştan yaptırmak gereksiz sürtünme yaratır.
+
+İyi bir importer kullanıcının bir kez eşleştirme yapmasına, sonra aynı import oturumuna yeni dosyalar ekleyebilmesine izin vermeli.
+
+Importer "Store Name", "Account" ve "Customer" başlıklarının aynı hedef alana gittiğini zaten öğrendiyse bırakın o bilgiyi tekrar kullansın. Bu ufak detay bütün iş akışını çok daha özenli hissettiriyor.
+
+## 9. Kabuğu genel tutun, beyni şemaya özel bırakın
+
+Her import türünü tek başına genel kurallarla anlamaya çalışan dev ve evrensel bir doğrulayıcı yazmanın doğru yol olduğunu düşünmüyorum.
+
+Kabuk genel olabilir: dosya yükleme, kolon eşleştirme, staging, önizleme, filtreleme, satır içi düzenleme, doğrulama ilerleme durumu ve son commit adımı. Ama asıl doğrulama ve veri dönüştürme mantığı o şemaya özel olmalı.
+
+Satış örneğimizde bu; tarih formatlarını normalize etmek, karmaşık dış ID'lerden ürünleri eşleştirmek, farklı tanımlayıcılardan mağazaları bulmak, neyin kopya kayıt sayılacağına karar vermek ve doğrulama sırasında türetilmiş ek alanlar hesaplamak anlamına gelebilir.
+
+Bir müşteri import'unda ise kurallar tamamen bambaşka olacaktır.
+
+Bir importer'ı zaman içinde ölçeklenebilir kılan şey bu ayrım. İş akışını ortak kullanın, kuralları özelleştirin.
+
+Mesela bizim tarafta kural motoru oturunca genel importer'a çoklu dosya yükleme eklemek baya kolay oldu. Tüm import modellerinde sorunsuz çalıştı çünkü bu özellik doğrulama ve dönüşüm kurallarının çalışma biçimini hiç etkilemedi.
+
+## 10. Backend tasarımı importer UX'inin parçasıdır
+
+Frontend tarafındaki tartışmalar genelde tam bu noktada yumuşuyor.
+
+İnsanlar import UX'ini sanki sadece adım adım ilerleyen bir sihirbaz (wizard) ekranı tasarlamakmış gibi konuşuyor. Öyle değil.
+
+İyi bir importer istiyorsanız backend'in bunu taşıması şart. Staging veri depolaması, kalıcı import oturumları, parçalı (batched) doğrulama, parçalı işleme, kaldığı yerden devam edebilen ilerleme takibi, satır bazlı güncellemeler ve güvenilir önizleme sorguları doğrudan UX'in kendisidir.
+
+Bunlar olmadan arayüz sadece sahte bir güven hissi verebilir.
+
+Frontend ne kadar cilalı görünürse görünsün, kaputun altında hala daha şık butonlarla süslenmiş bir "yükle ve dua et" sistemi çalışıyor olur.
+
+## Asıl özellik güven
+
+Dışarıdan veri içeri almak her zaman biraz tedirgin edicidir. Gelen veri hiçbir zaman tam anlamıyla temiz değildir, kontrolünüz altında değildir ve karşı sistemdeki "dışa aktar" butonunun vaat ettiği kadar basit olmaz.
+
+İyi bir importer bu dağınıklık yokmuş gibi davranmaz. Doğrudan onunla yüzleşir.
+
+Kullanıcılara veriyi inceleyecekleri, yanlışları düzeltecekleri, bir sonraki adımda ne olacağını görecekleri ve ancak bundan sonra kesinleştirecekleri bir ortam sunar.
+
+En iyi importer'ların sakin hissettirmesinin sebebi de bu. Gösterişli ya da sihirli olmalarına gerek yok; sakin ve öngörülebilir olmaları yeterli.
+
+Kirli dış veri ile gerçek sisteminiz arasında duran bir araçtan kullanıcıların istediği de tam olarak bu.
