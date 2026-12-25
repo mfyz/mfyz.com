@@ -1,0 +1,114 @@
+---
+title: "Pico CSS: Gerçekten Keyif Aldığım Anti-Tailwind Framework"
+description: "Pico CSS, semantik HTML elementlerini varsayılan olarak stillendiren minimalist bir CSS framework'ü. Build süreci yok, class çorbası yok, sadece temiz ve düzgün görünen HTML."
+date: 2026-02-03
+slug: "pico-css-gercekten-keyif-aldigim-anti-tailwind-framework"
+tags: ["css", "frontend", "web-geliştirme", "pico-css", "tailwind"]
+lang: "tr"
+social_post: |
+  CSS framework şişkinliğini sorgulatan bir şey buldum: Pico CSS.
+
+  12 KB gzipped, build yok, semantik HTML'i direkt stillendiriyor. <article> kart oluyor, <button> class'sız hazır.
+
+  Küçük projelerde artık Tailwind açmıyorum.
+---
+
+CSS framework'lerindeki şişkinliği ciddi ciddi sorgulamama neden olan bir araçtan bahsetmek istiyorum. Adı [Pico CSS](https://picocss.com/) ve web sayfalarını stillendirmeye bambaşka bir açıdan yaklaşıyor.
+
+Tailwind'in nasıl çalıştığını biliyorsunuz. Tek bir buton için `<button class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">` gibi yirmi tane class yazıyorsunuz. Kullanılmayan stilleri temizlemek için de bir build süreci gerekiyor, yoksa tarayıcıya megabaytlarca CSS gönderiyorsunuz.
+
+Pico ise tam tersini yapıyor. `<button>Click me</button>` yazıyorsunuz ve direkt güzel görünüyor. Bu kadar. Hiç class yazmaya gerek yok.
+
+## Pico'yu Farklı Kılan Ne?
+
+Pico CSS aslında steroidli bir `reset.css` gibi çalışıyor. Standart semantik HTML elementlerini doğrudan stillendiriyor, dolayısıyla markup tertemiz kalıyor. Bir `<article>` etiketi otomatik olarak kart gibi görünüyor. Bir `<pre>` etiketi düzgün bir kod bloğuna dönüşüyor. Formlar tek bir class eklemeden derli toplu duruyor.
+
+Framework'ün tamamında 10'dan az CSS class'ı var. Hatta HTML saflığından şaşmayanlar için tamamen class'sız bir sürümü bile mevcut.
+
+Hızlı bir karşılaştırma yapalım. Utility-first bir framework'te sıradan bir form aşağı yukarı şöyle görünüyor:
+
+```html
+<div class="mx-auto max-w-md overflow-hidden rounded-xl bg-white shadow-md">
+  <div class="p-8">
+    <form class="space-y-6">
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Email</label>
+        <input
+          type="email"
+          class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+        />
+      </div>
+      <button
+        class="flex w-full justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
+      >
+        Submit
+      </button>
+    </form>
+  </div>
+</div>
+```
+
+Aynı formun Pico ile yazılmış hali:
+
+```html
+<article>
+  <form>
+    <label
+      >Email
+      <input type="email" />
+    </label>
+    <button>Submit</button>
+  </form>
+</article>
+```
+
+İkisi de içinde form olan stilli bir kart üretiyor. Ama biri okunabilir, temiz bir HTML iken diğeri resmen class çorbası.
+
+## Boyut ve Performans
+
+Pico'nun boyutu **gzipped olarak yaklaşık 12 KB** (sıkıştırılmamış hali 83 KB). Bootstrap'in 150 KB'ı aşan boyutuna kıyasla baya hafif. Küçük projelerde, landing page'lerde ya da dokümantasyon sitelerinde bu fark hissediliyor.
+
+Build süreci de gerekmiyor. HTML dosyanıza tek bir `<link>` etiketi eklemeniz yetiyor:
+
+```html
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"
+/>
+```
+
+İsterseniz npm üzerinden de kurabilirsiniz:
+
+```bash
+npm install @picocss/pico
+```
+
+## Dahili Dark Mode
+
+Dark mode kutudan çıktığı gibi çalışıyor. Pico kullanıcının `prefers-color-scheme` tercihini otomatik olarak algılıyor. Manuel geçiş yapmak isterseniz bir data attribute vermeniz yeterli:
+
+```html
+<html data-theme="dark"></html>
+```
+
+JavaScript yok, ekstra CSS dosyası yok. Sadece çalışıyor.
+
+## Pico Ne Zaman Mantıklı?
+
+Dokümantasyon siteleri, landing page'ler, şirket içi araçlar, prototipler ve yan projeler Pico'nun en iyi parladığı yerler. Kısacası CSS ile boğuşmadan eli yüzü düzgün bir arayüz istediğiniz her yerde iş görüyor.
+
+Çok özel tasarımlar ya da karmaşık bileşen kütüphanelerine sahip büyük uygulamalar için pek uygun değil. Buradaki denge hız ve sadelik ile ince ayar kontrolü arasında.
+
+Yine de bir şeyleri özelleştirmek isterseniz Pico 130'dan fazla CSS değişkeni ve 20 hazır renk teması sunuyor:
+
+```css
+:root {
+  --pico-primary: #e91e63;
+}
+```
+
+## Benim Yorumum
+
+Son zamanlarda küçük projelerde elim direkt Pico'ya gidiyor. Prototiplerde, dokümantasyon sayfalarında ya da fazla düşünmeden düzgün bir görünüm istediğim işlerde baya ferahlık sağladı.
+
+Karmaşık arayüzlerde Tailwind ile devam edeceğim. Ama geri kalan her şeyde Pico artık varsayılan tercihim. Bazen basit olan gerçekten daha iyi.
