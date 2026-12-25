@@ -1,0 +1,71 @@
+---
+title: "VS Code'da CSV Dosyalarını Hızlı İncelemek: Rainbow CSV ve Data Preview"
+description: "Düz CSV metni göze çorba gibi gelmeye başladığında Rainbow CSV ve Data Preview, VS Code'dan çıkmadan hızlı inceleme için hafif ve pratik bir akış sunuyor."
+date: 2026-05-12
+slug: "vs-codeda-csv-dosyalarini-hizli-incelemek-rainbow-csv-ve-data-preview"
+tags: ["csv", "vs-code", "developer-tools", "veri", "verimlilik"]
+lang: "tr"
+social_post: >-
+  Geniş CSV dosyalarına düz metin olarak bakmak bir yerden sonra resmen çorbaya
+  dönüyor. VS Code'da kullandığım hafif kurulumu yazdım: okunabilir ham metin
+  için Rainbow CSV, tablo gerektiğinde Data Preview.
+---
+
+import ImageZoom from "@components/ImageZoom.astro";
+
+Çoğu CSV dosyası bir noktaya kadar gayet sorunsuz görünür, sonra aniden işler bozulur.
+
+Küçük dosyalarda düz metin yeterli oluyor. Ama bir CSV yatayda genişlemeye başladığında bütün ekran resmen görsel bir çorbaya dönüyor. Kolonların izini kaybediyorsunuz, yatay kaydırmak can sıkıcı hale geliyor ve basit bir göz gezdirme bile gerektiğinden çok daha fazla dikkat yemeye başlıyor.
+
+Her seferinde Excel açmak istemiyorum. Tek bir dosyaya hızlıca bakmak için ağır bir iş akışına girmek de istemiyorum.
+
+Bende en iyi çalışan kurulum baya basit: ham metin görünümü için [`Rainbow CSV`](https://marketplace.visualstudio.com/items?itemName=mechatroner.rainbow-csv), ham metin artık keyifli olmaktan çıktığı anda ise [`Data Preview`](https://marketplace.visualstudio.com/items?itemName=RandomFractalsInc.vscode-data-preview). Bu ikili, CSV incelemeyi ayrı bir araç zincirine çevirmeden çoğu hızlı kontrol işini rahatça çözüyor.
+
+## En hızlı iyileştirme: Rainbow CSV
+
+Eğer sadece tek bir CSV eklentisi kuracaksanız [`Rainbow CSV`](https://marketplace.visualstudio.com/items?itemName=mechatroner.rainbow-csv) çok güçlü bir ilk tercih.
+
+Değerini kurduğunuz saniye okunabilirlik tarafında hissediyorsunuz. Her kolon kendi görsel rengine kavuşunca uzun satırları gözle taramak çok daha kolay oluyor. Virgül saymakla ya da bir değerin yan alana kayıp kaymadığını tahmin etmekle çok daha az vakit kaybediyorsunuz. Bunun dışında ayırıcı (separator) otomatik algılama, hizalama, kolon takibi ve RBQL sorguları gibi işe yarar ekstraları da var.
+
+En çok sevdiğim yanı, hala normal bir editör deneyimi gibi hissettirmesi. Dosyanın içinde kalıp CSV'yi metin olarak okumaya devam ediyorsunuz, sadece çok daha az yorularak.
+
+<ImageZoom
+  src="/images/blog/2026/vscode-csv-glance/rainbow-csv.png"
+  alt="VS Code içinde geniş bir CSV dosyasındaki kolonları renklendiren Rainbow CSV görünümü"
+/>
+
+Birçok dosya için zaten bu kadarı yetiyor.
+
+## İkinci doğru adım: Data Preview
+
+Bazı dosyalar ise artık metin olarak okumaya değmez hale geliyor. [`Data Preview`](https://marketplace.visualstudio.com/items?itemName=RandomFractalsInc.vscode-data-preview) tam burada devreye giriyor.
+
+Size VS Code içinde tablo (grid) tarzı bir görünüm sunuyor, ki bir CSV yeterince genişlediğinde genelde en mantıklı hareket bu. Virgülle ayrılmış değerleri kafanızdan görünmez kolonlara eşleştirmeye çalışmak yerine sıralama, filtreleme ve özet araçlarıyla gelen düzgün bir tablo alıyorsunuz.
+
+<ImageZoom
+  src="/images/blog/2026/vscode-csv-glance/data-preview-grid.png"
+  alt="VS Code içinde bir CSV dosyasını tablo görünümünde gösteren Data Preview"
+/>
+
+Hangi satırların belirli bir değerle eşleştiğine, bir kolonun garip görünüp görünmediğine ya da verinin beklediğim yapıda olup olmadığına bakmam gerektiğinde açtığım ekran bu. O noktada tablo, ham metinden açık ara daha iyi bir araç.
+
+<ImageZoom
+  src="/images/blog/2026/vscode-csv-glance/data-preview-open-file.png"
+  alt="VS Code içinde grafik ve tablo görünümlerini bir arada gösteren Data Preview"
+/>
+
+## Çalışma akışım
+
+Akış oldukça sade. CSV'yi normal şekilde açıyorum, hızlı bir ilk bakış için `Rainbow CSV` kullanıyorum; dosya fazla geniş, fazla yoğun ya da analiz gerektiren bir yapıdaysa `Data Preview`'a geçiyorum. Her zaman tabloya ihtiyacım olmuyor ama düz CSV görünümünün verdiğinden daha iyi bir ilk bakışa neredeyse her zaman ihtiyacım oluyor.
+
+## Bilmekte fayda olan alternatifler
+
+[`Edit CSV`](https://marketplace.visualstudio.com/items?itemName=janisdd.vscode-edit-csv) VS Code içinde daha çok bir elektronik tablo düzenleme deneyimine yaklaşıyor. Daha ağır temizlik ve veri dönüştürme işleri yapıyorsanız [`Data Wrangler`](https://marketplace.visualstudio.com/items?itemName=ms-toolsai.datawrangler) daha güçlü bir seçenek.
+
+İkisi de iyi araçlar. Ama hızlı bir inceleme için ilk tercihim bunlar olmazdı. O iş için `Rainbow CSV` ve `Data Preview` ikilisi daha hafif ve daha doğrudan hissettiriyor.
+
+## Tavsiyem
+
+Eğer derdiniz "VS Code'da CSV dosyalarına eziyet çekmeden hızlıca göz atmak istiyorum" ise ikisini de kurun.
+
+Metni okunabilir kılan varsayılan katman olarak `Rainbow CSV`'yi kullanın. Dosya düz metnin makul şekilde kaldırabileceği sınırı aştığında `Data Preview`'a geçin. Böylece VS Code'dan hiç çıkmadan günlük inceleme işlerinin çoğunu kapsayan hafif bir kurulumunuz olur.
