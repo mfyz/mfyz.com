@@ -1,0 +1,114 @@
+---
+title: "Her Yerden Vibe Coding: Ucuz Bir VPS ve SSH ile Telefondan Claude Code"
+description: "Ucuz bir VPS, SSH ve tmux kullanarak iPhone üzerinden her yerden Claude Code ile nasıl vibe coding yaptığımı anlattım. Okul çıkışında, kahve sırasında, yolda."
+date: 2026-01-27
+slug: "her-yerden-vibe-coding-ucuz-bir-vps-ve-ssh-ile-telefondan-claude-code"
+tags:
+  ["claude-code", "vibe-coding", "mobil", "ssh", "vps", "verimlilik", "yapay-zeka"]
+lang: "tr"
+social_post: |
+  Claude Code günlük işlerimin merkezine oturdu, masa dışında da ona erişmek istedim.
+
+  Çözüm: aylık 6 dolarlık bir VPS, tmux ve telefondan Terminus ile SSH.
+
+  Artık okul çıkışında, kahve sırasında bile vibe coding yapıyorum.
+---
+
+import ImageZoom from "@components/ImageZoom.astro";
+
+Claude Code benim bilgisayarı kullanma şeklimin tam merkezine oturdu. Sadece kod yazmak için değil, problemler üzerinde kafa yormak, işleri otomatize etmek ve projelerimi yönetmek için de sürekli ona dönüyorum. Durum böyle olunca bir problem çıktı: ona sadece masamdayken değil, her yerden erişmem gerekiyordu.
+
+Birkaç farklı yol denedim. Claude.ai gibi web arayüzleri sohbet için gayet iyi ama dosya sistemine erişen, kendi özel slash komutlarımın ve tüm proje bağlamımın durduğu Claude Code CLI deneyiminin yerini tutmuyor. Çeşitli mobil uygulamalara ve dolaylı çözümlere de baktım ama hiçbiri içime sinmedi.
+
+Sonra çözümün resmen gözümün önünde olduğunu fark ettim: ucuz bir VPS'e SSH ile bağlanıp Claude Code'u orada çalıştırmak.
+
+## Kurulum: Cebimde Aylık 6 Dolarlık Geliştirme Makinesi
+
+Temel bir VPS kiraladım (ben Vultr'dan aylık 6 dolarlık bir sunucu kullanıyorum ama herhangi bir ucuz sağlayıcı iş görür). İçine Claude Code, tmux ve birkaç temel aracı kurdum. iPhone tarafında SSH istemcisi olarak [Terminus](https://termius.com/) kullanıyorum. Ücretsiz değil ama yoğun terminal kullanımı için klavyesi ve oturum yönetimi parasını sonuna kadar hak ediyor.
+
+Sonuç mu? Telefonun çektiği her yerden eksiksiz Claude Code erişimi.
+
+<ImageZoom
+  src="/images/blog/2026/claude-code-terminus-iphone.jpg"
+  alt="iPhone'da Terminus içinde çalışan Claude Code, son proje değişiklikleri üzerine bir sohbeti gösteriyor"
+  border={true}
+/>
+
+VPS üzerinde birden fazla pencereli bir tmux oturumu sürekli açık duruyor: biri Claude Code için, biri genel shell işleri için, birkaç tanesi de aktif projeler için. Telefondan SSH ile bağlandığımda mevcut oturuma direkt attach oluyorum. Tüm bağlam olduğu gibi karşımda duruyor. Claude Code en son ne üzerinde çalıştığımızı hatırlıyor, dosyalar da bıraktığım yerde bekliyor.
+
+## VPS'te Neler Çalışıyor?
+
+Bu kurulum başta sadece yoldayken Claude Code'a erişmek için başlamıştı ama zamanla baya büyüdü. Şu an VPS üzerinde çalışanlar:
+
+- Tüm özel slash komutlarım ve script'lerimle birlikte **Claude Code**
+- Git ile senkronize olan **Obsidian vault'um** (notları Claude Code ya da vim üzerinden düzenliyorum)
+- Bu blog da dahil **birkaç hafif Next.js ve Astro projesi**
+- Claude Code'un çağırabildiği **özel otomasyon script'leri**
+
+Ucuz bir VPS bunların hepsini rahatlıkla kaldırıyor. Ağır iş yükleri değil sonuçta. Statik site build'leri, metin işleme, API çağrıları. 1GB RAM'li temel bir sunucu bile fazlasıyla yetiyor.
+
+## Garip Yerlerde Vibe Coding
+
+Cebimde Claude Code taşımak, gün içindeki ölü zamanları kullanma şeklimi tamamen değiştirdi.
+
+Çocukları okuldan almayı beklerken mi? SSH ile girip küçük bir özellik ekliyorum ya da bir bug çözüyorum. Kahve sırasında beklerken mi? Aklımda dönen bir fikir için Claude'dan plan taslağı çıkarmasını istemek için tam zamanı. Bir bekleme odasında otururken mi? Yarım kalan blog yazısının üzerinden geçiyorum.
+
+Bunlar uzun kodlama seansları değil, genelde 5 ila 15 dakika sürüyor. Ama biriktikçe ciddi yol aldırıyor. Daha da önemlisi, "gerçekten bilgisayar başına geçeyim" diye beklerken soğuyacak projelerde ivmeyi koruyor.
+
+Daha uzun oturumlar için yanıma katlanabilir bir Bluetooth klavye alıyorum. Otel masaları şaşırtıcı derecede verimli çalışma alanlarına dönüşüyor. Bir kahve, stantta duran telefon ve ufak bir klavyeyle masamdaymış gibi fikirler üzerinde çalışabiliyorum.
+
+<ImageZoom
+  src="/images/blog/2026/mobile-vibe-coding-hotel-setup.jpg"
+  alt="Bir otel odasında mobil vibe coding kurulumu: stantta iPhone, katlanabilir klavye, kahve ve AirPods"
+  border={true}
+/>
+
+Telefon klavyesi doğal olarak gerçek bir klavyeye göre daha yavaş. İşleri hızlandırmak için mobilde farklı dikte seçenekleri deniyorum. Masaüstünde [Superwhisper](https://superwhisper.com/) favorim ama mobilde UX beklentimi tam karşılayan bir karşılığını henüz bulamadım. Yine de süreci daha az zahmetli hale getirmenin yolları var.
+
+## Kesintisiz Devir Teslimin Rahatlığı
+
+tmux oturumlarını hiç dert etmeden en alakasız anlarda bırakıp çıkabiliyorum. Çocuklardan biri bir şey mi istedi? Telefonu kilitleyip kalkıyorum. Kasada sıram mı geldi? Cümlenin ortasında Terminus'u kapatıp geçiyorum.
+
+Sonra bilgisayar başına geçip aynı sunucuya SSH yaptığımda, kelimenin tam anlamıyla kaldığım karakterden yazmaya devam ediyorum. İmleç bıraktığım yerde yanıp sönüyor. Claude Code'un bağlamı bozulmamış, düzenlediğim dosyalar açık duruyor.
+
+Telefon oturumlarında kendimi sık sık bir [plan.md dosyası üzerinde çalışırken](/why-i-spend-hours-planning-with-ai-before-writing-code/) buluyorum. Bazen planı uygulamaya yarı yolda başlayıp kodu commit etmeden bırakıyorum. Hiç sorun değil. Bilgisayardan devam etmenin bu kadar sürtünmesiz olması kurulumu asıl cazip kılan taraf. "En son nerede kalmıştım?" derdi yok. Oturup devam ediyorum.
+
+Bu akıcılık Claude Code ile kurduğum ilişkiyi de değiştirdi. Neredeyse her konuda, her yerde onunla konuşmaya başladım. Hafta sonu ekran dışı projelerim için kulübe yapımı ve peyzaj fikirlerini planladığım bir klasörüm var. Ev otomasyonu fikirleri için ayrı bir klasör, seyahat planları için başka bir tane.
+
+Bunların hiçbiri geleneksel anlamda "kodlama" değil. Ama bir problemi düşünürken ya da kafamdakileri toparlarken akıllı bir çalışma arkadaşının her an elinin altında olması baya iş görüyor.
+
+## Teknik Detaylar
+
+Aynı kurulumu yapmak isteyenler için temel liste şöyle:
+
+**VPS Gereksinimleri:**
+
+- En az 1GB RAM (2GB daha rahat ettirir)
+- Herhangi bir Linux dağıtımı (ben Ubuntu kullanıyorum)
+- Claude Code için Node.js 18+
+- Oturum kalıcılığı için tmux
+- Sağlam bir SSH erişimi (malum)
+
+**iPhone Kurulumu:**
+
+- SSH için Terminus (pro sürümü parasını hak ediyor)
+- Uzun oturumlar için harici klavye (şart değil ama baya konforlu)
+- İyi bir mobil bağlantı ya da Wi-Fi
+
+**tmux Yapılandırması:**
+Ben olabildiğince sade tutuyorum. Birkaç pencere: biri Claude Code, biri shell, birer tane de aktif projeler için. Asıl olay oturumun kalıcı olması. İstediğim an bağlantıyı kesip sonra her şeyi bıraktığım gibi bulabiliyorum.
+
+**Claude Code Kurulumu:**
+Masaüstüyle tamamen aynı. npm ile kur, giriş yap, özel slash komutlarını ayarla. `.claude/` klasörü VPS dosya sisteminde durduğu için her bağlandığında her şey hazır geliyor.
+
+## Herkes İçin mi?
+
+Muhtemelen hayır. Claude Code'u sadece masanda kullanmak sana yetiyorsa hiç gerek yok. Gün içinde değerlendirmek istediğin bölük pörçük boşluklar yoksa bu kurulumdan pek fayda görmezsin.
+
+Ama benim gibi aklın sürekli projelerdeyse ve tam fikir geldiğinde harekete geçememek seni geriyorsa bu sistem ciddi fark yaratıyor. Ucuz VPS, kurtarılan ölü zamanlarla kendi parasını fazlasıyla çıkarıyor.
+
+Telefon laptop'ın yerini almıyor tabi ki. Ama erişim alanımı genişletiyor. Claude Code masamda kullandığım bir araç olmaktan çıkıp her yerde yanımda olan bir araca dönüştü. Bu da boş bir 10 dakikada neler yapılabileceğine bakışımı değiştirdi.
+
+Birkaç aydır bu kurulumla çalışıyorum. [Önceki yazımdaki](/vibe-coding-a-currency-converter-app-in-a-few-hours/) TRCalc uygulamasının neredeyse tamamını dışarıdayken telefondan yaptım. Bu yazının taslağını da çocukları okuldan almayı beklerken çıkardım.
+
+Kodlamanın geleceği belki de daha iyi IDE'ler ya da daha hızlı bilgisayarlar değil, fikir geldiği anda araçlarının elinin altında olması.
