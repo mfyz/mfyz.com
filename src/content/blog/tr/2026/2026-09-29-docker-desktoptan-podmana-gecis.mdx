@@ -1,0 +1,54 @@
+---
+title: "Docker Desktop'tan Podman'a Geçiş"
+description: "Yerel container'larımı ve veritabanlarımı Podman'a taşırken Docker CLI ve Compose alışkanlığımı koruma ve geçişte bir AI agent'tan destek alma sürecim."
+date: 2026-09-29
+slug: "docker-desktoptan-podmana-gecis"
+tags: ["podman", "docker", "codex", "ai-coding", "gelistirici-deneyimi"]
+lang: "tr"
+social_post: >-
+  Mac'te Docker Desktop'ı bırakıp bir AI agent yardımıyla Podman'a geçtim.
+  Alışık olduğum Docker CLI ve Compose komutlarını korudum, 21 volume'u taşıdım
+  ve geçiş öncesi yarım kalan bir yedeği de kurtardım.
+---
+
+Açık kaynak yazılımları seviyorum ve Podman'ın günlük Docker akışımın yerini eksiksiz alıp alamayacağını baya merak ediyordum. Yeni kuruluma alışmam düşündüğümden rahat oldu: Podman ve Podman Desktop birebir yerini aldı, alışık olduğum `docker ps` ve `docker compose` komutları aynen çalışmaya devam etti ve her şeyi Homebrew üzerinden kurdum.
+
+Geçişe başlamadan önce makinede çalışan 11 uygulama container'ı, durdurulmuş üç container ve ayrı bir Portainer eklenti container'ı saydım. MySQL, PostgreSQL, Redis, yerel web siteleri ve bir reverse proxy. Toplam 21 volume içinde korunması gereken yaklaşık 23 GB veri vardı.
+
+Uygulamayı kaldırmak en son adım olacaktı.
+
+## Mevcut alışkanlıklarımı korumak
+
+Podman'ı, tek başına çalışan Docker CLI'ı, Compose'u, Buildx'i ve credential helper'ları Homebrew ile kurdum. Podman macOS üzerinde bir Linux VM çalıştırıyor; benimki 6 CPU ve 8 GB bellekle kuruldu. Oturumun ilerleyen kısmında Podman Desktop'ı da istedim. Container'lara ve log'lara göz atmak için yine de bir arayüz elimin altında olsun istedim.
+
+CLI uyumluluğu, Docker'ı [Podman'ın Docker uyumlu soketine](https://podman-desktop.io/docs/migrating-from-docker/using-the-docker_host-environment-variable) yönlendirince geliyor. Podman makinesi ayağa kalktıktan sonra yapılan iş şu kadar:
+
+```sh
+PODMAN_SOCKET=$(podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}')
+docker context create podman --docker "host=unix://${PODMAN_SOCKET}"
+docker context use podman
+```
+
+Asıl uğraştıran kısım veriler oldu. Mevcut image'ları ve container dosya sistemi değişikliklerini kaydettim, veritabanlarını temiz şekilde durdurdum ve volume'larının yedeğini aldım. Ardından port'ları, mount'ları, ağ alias'larını ve restart politikalarını koruyarak her şeyi Podman içine geri yükledim. Mevcut image sürümlerini aynen tutmak da bu geçişin yanlışlıkla bir veritabanı yükseltmesine dönüşmesini engelledi.
+
+Sonuçta aynı 11 uygulama yeniden ayağa kalktı, diğer üçü de yine durdurulmuş halde kaldı. Podman Desktop aynı Compose projelerini sorunsuz gösterdi. Test sırasında yakaladığım ufak bir detay: Buildx kurulumumda oluşturulan image'ların yerelde görünmesi için `docker build --load` kullanmam gerekti. Compose build'leri bunu zaten kendisi halletti.
+
+## Geçişte bir agent kullanmak
+
+Ben bu iş için Codex kullandım ama terminal erişimi olan herhangi bir kodlama agent'ıyla aynı yöntem çalışır: hedefi söyle, makineyi incelemesini iste ve sonunda her şeyi doğrulamasını sağla.
+
+Başlamak sadece birkaç cümle sürdü. Sonradan eklediğim Podman Desktop isteğini de dahil edersek verdiğim komutun sadeleştirilmiş hali şuna benziyordu:
+
+```text
+Mac'imi Docker Desktop'tan Podman ve Podman Desktop'a taşı, her şeyi
+Homebrew üzerinden kur. Docker CLI ve Compose çalışmaya devam etsin ve
+zshrc dosyamı Podman'ın Docker context'ini kullanacak şekilde ayarla.
+Önce container'larımı sayıp nelerin etkileneceğini açıkla. Container'larımı
+ve verilerimi koru, çalıştıklarını doğrula, ardından Docker Desktop'ı kaldır.
+```
+
+İşe container'ların, volume'ların ve mevcut web yanıtlarının envanterini çıkararak başladım. Bu sayede zaten HTTP 502 dönen bir reverse proxy rotası hemen ortaya çıktı. Başlangıç durumunu kaydetmek, eski bir problemi geçiş yüzünden çıkmış yeni bir sorun sanmaktan beni kurtardı.
+
+Tekrar denemeler ve gerçek kesintiler yaşandı tabi. Bir MySQL yedekleme akışı hata verince kurtarma script'i orijinal servisleri yeniden başlattı. Agent bunun üzerine yedeği doğrudan diske yazacak şekilde yöntemi değiştirdi ve devam etmeden önce yedeğin eksiksiz tamamlandığını kontrol etti.
+
+Açıkçası en çok işime yarayan kısım işin takibi oldu: veritabanı listelerini karşılaştırmak, endpoint'leri kontrol etmek, bir Compose build testi yapmak ve doğru container'ların geri geldiğinden emin olmak için VM'i yeniden başlatmak. Şu an elimde Podman Desktop ve alışık olduğum Docker komutları var. Yeni kurulumu gerçek işlerde kullanırken yedekleri ve eski Docker VM verilerini bir süre daha kenarda tutmaya devam ediyorum.
