@@ -1,0 +1,113 @@
+---
+title: "Agent'lar kod yazmadan önce planlarını nasıl inceliyorum"
+description: "Agent'ların neyi anladığını görmek ve onlara yön vermek istiyorum. Planlarım hala Markdown olarak duruyor ama onları inceleme şeklim sohbet penceresinin ve düz dosyaların ötesine geçti."
+date: 2026-12-01
+slug: "agentlar-kod-yazmadan-once-planlarini-nasil-inceliyorum"
+tags: ["agents", "planlama", "gelistirici-araclari", "plannotator"]
+lang: "tr"
+social_post: |
+  Agent'lar koda geçmeden önce neyi anladıklarını görmek istiyorum. Planlarım hala Markdown, ama inceleme şeklim değişti: metin içi yorumlar, seçilebilir kararlar ve etkileşimli görseller.
+---
+
+import Image from "@components/Image.astro";
+import ImageZoom from "@components/ImageZoom.astro";
+
+Kimse agent'ların yazdığı tonlarca kötü metni okumak istemez. Ama neyi anladıklarını görmek istiyoruz. Yapmaya çalıştığım şeyi gerçekten kavradı mı? Nerede benim yönlendirmeme ihtiyacı var?
+
+Daha önce [kod yazmadan önce AI ile saatlerce planlama yapmam üzerine yazmıştım](/why-i-spend-hours-planning-with-ai-before-writing-code/). Düz Markdown dosyalarıyla uğraşmaktan, onlarla çok daha rahat çalışabildiğimiz yöntemlere doğru evriliyoruz. Arka planda yine Markdown var, ama etkileşim biçimi değişiyor.
+
+Zamanla bu deneyimi kendime daha uygun hale getirmek için farklı araçlardan fikirler ödünç aldım. Bu yazıda da kendi sistemime çok yakın bir araçtan bahsetmek istiyorum: [Plannotator](https://plannotator.ai/).
+
+Benim kullandığım versiyon kendi agent kurulumumla ve etrafındaki araçlarla baya iç içe geçmiş durumda. Bunu ayrı bir skill haline getirmeyi düşündüm ama gerek kalmadı. Plannotator bu işi zaten çok iyi yapıyor ve farklı agent araçlarıyla birlikte çalışıyor.
+
+<Image
+  src="/images/blog/2026/agent-planning-loop.svg"
+  alt="Planlama döngüsü: çözümü dokümante et, bilinmeyenleri araştır, çözümü iyileştir ve tekrarla"
+  width={960}
+  height={680}
+/>
+
+İlk keşif aşamasında ilk iki adım beraber ilerliyor. Agent'a fikri veriyoruz, o çözümü araştırırken bir yandan da bilinmeyenleri dokümante ediyor. Sonrasında her bir bilinmeyeni adım adım netleştirmek ya da önceki yaklaşımın yönünü değiştirmek için bizim girdimize ihtiyaç duyuyor.
+
+## Bana nerede ihtiyacın olduğunu göster
+
+Bunu yapmanın en temel yolu agent'la sohbet edip Markdown çıktısına ya da dokümana bakıp durmak. Eskiden her şeyi tek bir `plan.md` dosyasında tutarken tam olarak bunu yapıyorduk.
+
+`grill-me` gibi skill'ler bu süreci rahatlattı. Agent'a sizin fikrinizi, yönlendirmenizi ve tercihlerinizi sormasını söylüyorsunuz. Bilinmeyenleri sizinle tek tek elden geçiriyor. Etkileşim hala sohbet penceresinde ya da Markdown dosyaları üzerinden yürüse bile bu yaklaşım baya yardımcı oluyor.
+
+Ama yine de çıktıyı baştan okuyup agent'ın benden tam olarak ne beklediğini ayıklamam gerekiyor. Hangi kararlar beni bekliyor? Bunlar doğrudan cevaplayabileceğim sorular olarak karşıma çıksa olmaz mı? Benim kurulumumda bu sorular planın hemen yanında görünüyor ve verdiğim cevaplar tekrar planın içine işleniyor.
+
+Bazen agent'ın tek ihtiyacı basit bir soruya cevap almak oluyor, seçmemi kolaylaştırmak için bir de kendi önerisiyle birlikte:
+
+<Image
+  src="/images/blog/2026/plannotator-question-choices.webp"
+  alt="Retry worker özelliğini bir flag arkasında yayınlayıp yayınlamamayı soran, önerilen Evet, Hayır ve Diğer seçeneklerini gösteren bir Plannotator sorusu"
+  width={480}
+  height={310}
+  center
+>
+  <a href="https://plannotator.ai/inbox/">Plannotator Inbox</a> içinde basit bir soru. Ekran görüntüsü kendi sitelerinden.
+</Image>
+
+Bazen de durum o kadar basit olmuyor.
+
+Çoğu zaman agent'ın zaten kafasında net bir fikri oluyor. Belki yanlış bir yaklaşım, belki de sadece "Bu fikri çıkar" ya da "Şunu değiştir" demek istiyorum. Tam bu noktada satır içi yorum bırakabilmek çok iş görüyor.
+
+Eskiden bunu değiştirmek ya da silmek istediğimiz yeri tarif ederek yapıyorduk.
+
+> Şu başlığın altındaki üçüncü paragraf, caching kısmından hemen sonrası.
+
+Ekranda zaten gördüğüm bir şey için fazladan kopyala yapıştır yapıp yer tarif etmek resmen gereksiz efor.
+
+<ImageZoom
+  src="/images/blog/2026/plannotator-plan-review.webp"
+  alt="Seçilmiş bir plan başlığı, satır içi yorum ve kenar çubuğunda notları gösteren Plannotator ekranı"
+  width={896}
+  height={510}
+>
+  <a href="https://plannotator.ai/">Plannotator</a> üzerinde plan inceleme. Ekran görüntüsü kendi sitelerinden.
+</ImageZoom>
+
+## Arayüzün mutlaka Markdown olması gerekmiyor
+
+Agent'ların ürettiği çıktının insan için okunaklı düz metin mi yoksa kod mu olduğu pek umurunda değil. İsterseniz Mors alfabesi isteyin, isterseniz Java kodu. O zaman neyi anladıklarını daha zengin bir sunumla görmek istediğimizde neden Markdown'a sıkışıp kalalım?
+
+Gerçek bir sunum ya da etkileşimli bir prototip hazırlatabilirsiniz. Bunların hepsi tek bir formatla yapılabiliyor: HTML. Agent'tan doğrudan bunu üretmesini isteyip, asıl kodu yazmadan önce önerdiği şeyi tıklayarak deneyimleyebilirsiniz.
+
+"Okuması daha rahat olsun" ya da "bunu benim için görselleştir" dediğinizde büyük ihtimalle zaten bir HTML dosyası üretecektir. Ama daha açık da isteyebilirsiniz:
+
+```text
+Show your understanding of this solution in a single HTML file.
+Make the proposed flow and unresolved decisions easy to inspect.
+Include an interactive mockup where it helps explain the behavior.
+Keep the written plan updated with the decisions we make.
+```
+
+Plan yine benim kasamda Markdown olarak kalabilir. Ben sadece her şeyi baştan sona tekrar okumadan agent'ın ne anladığını daha kolay görmenin yolunu arıyorum.
+
+<ImageZoom
+  src="/images/blog/2026/plannotator-html-annotation.webp"
+  alt="Render edilmiş bir HTML sayfasında vurgulanmış metin ve kenar çubuğunda yorum gösteren Plannotator ekranı"
+  width={1440}
+  height={902}
+>
+  <a href="https://github.com/backnotprop/plannotator#html-artifacts-live-sites-and-guided-reviews">Plannotator</a> içinde render edilmiş HTML üzerine not alma. Ekran görüntüsü kendi depolarından.
+</ImageZoom>
+
+## Daha zengin çıktı, daha kolay geri bildirim ister
+
+Daha zengin bir HTML çıktısı istediğimizde, geri bildirimi nasıl vereceğiz? İstediğimiz değişiklikleri bu sefer nasıl tarif edeceğiz? Ben doğrudan ilgili parçayı işaret edip yorumumu oraya bırakmak istiyorum.
+
+Plannotator gibi araçlar tam burada hayatı kolaylaştırıyor. Metni seçin ya da bir elementi işaretleyip yorumunuzu oraya bırakın. Agent geri bildirimi bağlamıyla birlikte alıyor.
+
+Kendi kurulumumda inceleme yaparken yorumları, silme isteklerini ve soru cevaplarını biriktirip hepsini tek seferde gönderiyorum. Agent planı güncelliyor ve belge olduğu yerde yenileniyor. Bu revizyon süreci plan modunda kalıyor. Yönden emin olduktan sonra geliştirmeyi başlatmak ayrı bir adım.
+
+## Plannotator bunun hazır halini sunuyor
+
+Mevcut agent akışınızda bu tarz bir inceleme deneyimi istiyorsanız [Plannotator](https://plannotator.ai/) kesinlikle göz atmaya değer. Ücretsiz, açık kaynak, lokalde çalışıyor ve Claude Code ile Codex dahil çeşitli agent'larla entegre oluyor.
+
+Plan içinden metin seçip yorum yazabiliyor, silinecek yerleri işaretleyebiliyor ve geri bildirimi agent'a geri gönderebiliyorsunuz. [HTML inceleme özelliği](https://docs.plannotator.ai/open-source/workflows/html) render edilmiş bir sayfada görünen metne not eklemenize ya da doğrudan bir elementi işaret etmenize izin veriyor. Ayrıca [versiyon geçmişi ve plan karşılaştırması](https://docs.plannotator.ai/open-source/workflows/version-history) da var, dolayısıyla revizyonlar arasında ne değiştiğini rahatça görebiliyorsunuz.
+
+Benim kendi çözümüm kasamda tuttuğum görev ve plan düzenine göre şekillenmiş durumda. Onu bu yapıdan ayırmak, inceleme arayüzünü görev çalıştırıcımdan ve belge yönetiminden sökmek demek. Plannotator bu deneyimi farklı agent araçları için hazır şekilde sunduğu için, kişisel kurulumumu paketlemeye çalışmak yerine insanları doğrudan ona yönlendiriyorum.
+
+Zaten agent'lardan önce plan yapmalarını istiyorsanız, o plana bir iş arkadaşınızın incelemeniz için gönderdiği bir doküman kadar özen göstermeyi deneyin. Katılmadığınız varsayımları işaret edin. Gereksiz kapsamı kesin. Agent'a koda geç demeden önce tüm kararları planın içine oturtun.
