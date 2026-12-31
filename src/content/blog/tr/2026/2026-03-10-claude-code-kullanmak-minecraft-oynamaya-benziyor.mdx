@@ -1,0 +1,89 @@
+---
+title: "Claude Code Kullanmak Minecraft Oynamaya Benziyor"
+description: "Ağaç yumruklamaktan ejderha kesmeye giden yol. Claude Code ile üretim yapmanın basit CLI kullanımından tam ajan orkestrasyonuna doğru Minecraft'taki kademeli ilerleyişe nasıl benzediği."
+date: 2026-03-10
+slug: "claude-code-kullanmak-minecraft-oynamaya-benziyor"
+tags: ["claude-code", "yapay-zeka", "geliştirici-araçları", "otomasyon", "ajanlar"]
+lang: "tr"
+social_post: |
+  Claude Code kullanmak Minecraft oynamaya benziyor. Önce ağaç yumrukluyorsun, sonra crafting table, fırın derken ejderha kesmeye kadar gidiyor. Her katman bir alttakini kurduğun için çalışıyor.
+---
+
+import ImageZoom from "@components/ImageZoom.astro";
+
+Geçen gün aklıma çok net bir benzetme düştü. Claude Code kullanmak resmen Minecraft oynamaya benziyor.
+
+Bir saniye, açıklayayım.
+
+Minecraft'a ilk başladığınızda eliniz boş bir şekilde ağaç yumruklarsınız. Ne süslü araçlar vardır ne elmas kazma, sadece çıplak elle odun toplarsınız. Birkaç blok biriktirip bir crafting table (çalışma masası) yaparsınız ve bir anda temel tahta aletler üretebilecek hale gelirsiniz.
+
+Claude Code ile ilk temasınız da tam böyle. Terminali açıp bir şey aramasını ya da bir dosyayı okuyup özetlemesini istersiniz. Basit işler. Yani ağaç yumrukluyorsunuz.
+
+Fakat asıl heyecanlı taraf, Claude Code'un sizin için tek seferde ne yaptığı kadar onunla birlikte neler inşa edebildiğiniz.
+
+## Crafting table: shell içindeki Claude Code
+
+Çoğu kişinin Claude Code tarafında atladığı bir detay var: terminalde çalışıyor. Kulağa çok bariz geliyor ama sonuçları baya büyük. Bir tarayıcı sekmesine ya da IDE kenar çubuğuna hapsolmuş durumda değil. Bir CLI aracı. Ve CLI araçları diğer CLI araçlarıyla birbirine bağlanabilir.
+
+Benim crafting table anım tam burada başladı.
+
+Claude Code'u `-p` bayrağıyla (prompt mode) çalıştırmaya başladım. Bir prompt veriyorsunuz, işini yapıyor ve çıktıyı `stdout`'a basıyor. Bunu başka komutlara pipe edebiliyorsunuz. Shell script'lerinden çağırabiliyorsunuz. Bir cron job içine sarıp otomatiğe bağlayabiliyorsunuz. Terminale dokunan herhangi bir iş akışının parçası haline geliyor.
+
+Bu noktada artık sıradan bir "yapay zeka asistanı" olmaktan çıkıp gerçek bir yapı taşına dönüşüyor. Belirli işler için Claude Code'u çağıran küçük script'ler yazdım. E-postalarımı okuyup özetleyen, log dosyasına bakıp garip bir durum varsa söyleyen, push atmadan önce diff'imi gözden geçiren ufak araçlar.
+
+Her script küçücük. Ama birbirine zincirleniyorlar.
+
+Minecraft diliyle konuşursak, ağaç yumruklamaktan çıkıp crafting table kurduğum aşamaya geçtim. Bir anda yeni araçlar üretebilir hale geldim.
+
+## Fırın: ajanlar için görev yöneticisi
+
+Minecraft'ta fırın, elinizdeki malzemeyi alıp daha güçlü bir şeye dönüştürür. Ham demir cevherini atarsınız, size demir külçesi verir. Bunlarla da zırh ve çok daha sağlam aletler yaparsınız, yani sadece çalışma masasıyla yapamayacağınız şeyler. Fırın size sıfırdan yeni hammadde vermez; zaten topladığınız malzemeyi bir üst seviyeye taşır.
+
+Ben de aynı işi gören bir görev yönetimi (task manager) sistemi kurdum. O küçük shell script'lerini alıp daha güçlü bir yapıya çeviriyor. Kendi insan işlerim için değil, Claude Code ajan görevleri için. İşleri sıraya koyan, arka planda Claude Code ajanları başlatan, ne yaptıklarını takip eden ve iş bitince rapor dönen küçük bir CLI aracı.
+
+Sonra bunun üstüne bir zamanlama (scheduling) katmanı ekledim. Artık ben uyurken belirli saatlerde çalışan Claude Code görevlerim var. Sabah özetleri, sunucu sağlık kontrolleri, e-posta derlemeleri. Zamanlayıcı görev yöneticisini tetikliyor, görev yöneticisi ajanı başlatıyor, ajan da işini yapıp bitiriyor.
+
+Her katman ancak bir önceki katman var olduğu için çalışıyor. Zamanlayıcı için görev yöneticisi şart. Görev yöneticisi için o shell script'leri şart. Script'ler içinse prompt modunda çalışan Claude Code gerekiyor. Kademe atlayamıyorsunuz. Fırını yapmadan önce crafting table'ı kurmuş olmanız lazım.
+
+<ImageZoom
+  src="/images/blog/2026/task-manager-dashboard.jpg"
+  alt="Tamamlanmış ajan görevlerini gösteren görev yöneticisi paneli"
+/>
+
+Yola çıkarken "bir ajan orkestrasyon sistemi kurayım" diye bir planım yoktu. Sadece elimdeki araçlarla önümdeki sıradaki problemi çözdüm. O çözümler de bir sonraki problemin aracına dönüştü.
+
+## Ejderha kesmek: her yerden ulaşılabilen Claude Code
+
+Minecraft'ta elmas zırh ve kılıçları dizdikten sonra Ender Dragon ile kapışmaya gidersiniz. Oyunun son aşaması burasıdır.
+
+Benim ejderha kesme aşamam da Claude Code'u çalıştığım her yere taşımak oldu. Görev yöneticime Telegram ve Slack arayüzleri yazdım. [OpenClaw](https://openclaw.ai/) gibi araçlar bu tür bir yapıyı hazır olarak sunuyor (buna birazdan değineceğim). Ben kendiminkini sıfırdan kurdum. Artık telefondan bir mesaj attığımda o mesaj bir göreve dönüşüyor, bir Claude Code ajanı görevi alıp hallediyor ve sonucu bana geri yazıyor.
+
+<ImageZoom
+  src="/images/blog/2026/telegram-agent-morning-briefing.jpg"
+  alt="Hava durumu, uyarılar içeren sabah özetini ileten ve görev isteğine yanıt veren Telegram botu"
+  width={350}
+/>
+
+Bazen ajanın tüm bağlama, dosyalarıma, git repolarıma ve notlarıma erişmesini istiyorum. Bazen de tamamen izole kalıp başka hiçbir şeye dokunmadan tek bir iş üzerinde çalışmasını istiyorum. Kurduğum arayüzler iki senaryoyu da kaldırıyor.
+
+Şu an bu yazıyı yazarken bile Telegram'dan staging sunucumun sağlıklı olup olmadığını kontrol etmesi için bir görev fırlatabiliyorum. Bir ajan ayağa kalkıyor, kontrolleri yapıyor ve sonucu bana mesaj olarak dönüyor. Ben de bu sırada yazmaya devam ediyorum.
+
+Benim için ejderha dövüşü tam bu nokta. Bütün o kademeli ilerleyiş buraya çıkıyordu.
+
+## Asıl olay ilerleyişin kendisi
+
+İki sistemin de yapısı aynı. Oyuna ejderha keserek başlamıyorsunuz, ağaç yumruklayarak başlıyorsunuz. Ulaştığınız her seviye, bir alttaki seviyeyi kurduğunuz için mümkün oluyor.
+
+Burada bileşik bir etki devreye giriyor. Her katman bir sonrakini kolaylaştırıyor. Shell script'leri elimde olduktan sonra görev yöneticisini yazmak bir hafta sonu projesi oldu. Görev yöneticisi hazırken Telegram entegrasyonunu eklemek 15 dakikamı aldı. Başta harcadığınız emek çok hızlı katlanarak geri dönüyor. Bir RPG oyununda seviye atlamak gibi. İlk birkaç seviye yavaş geçer ama karakterinizin temel istatistikleri oturduktan sonra yeni yetenekler çok daha hızlı açılır.
+
+Tabi ki bunların hepsini kendiniz sıfırdan yazmak zorunda değilsiniz. [OpenClaw](https://openclaw.ai/) gibi araçlar Telegram, Slack, görev yönetimi ve zamanlama işlerini kutudan çıktığı gibi hazır veriyor. Açıkçası OpenClaw'u ben de kurup denedim. Çalışıyor da. Ama güvenlik sınırları içime sinmedi, bir de özelliklerin büyük kısmını zaten kendi istediğim şekilde kurmuştum. Dolayısıyla kaldırdım, onun yerine yaklaşımından ve skill mantığından ilham alıp kendi araçlarıma ekledim.
+
+Claude Code'un asıl açtığı kapı bu. İsterseniz hazır kurulu bir sistemle yürüyün, isterseniz sıfırdan tam kendi tarzınızda bir şeyler inşa edin. Claude Code buna karışmıyor. Kapalı bir platform yerine esnek bir yapı taşı olarak duruyor ve ne kuruyorsanız içine oturuyor.
+
+Çoğu kişi Claude Code'u bir sohbet botu gibi kullanıyor. Soru sor, cevap al. Bu da gayet iş görür. Ama biraz Minecraft'ı hileler açık şekilde creative modda oynamaya benziyor. İlerleyişi atlıyorsunuz. Halbuki işin bütün tadı o ilerleyişte.
+
+Çünkü asıl keyifli olan varış noktası kadar o yolculuğun kendisi. Bunların hepsini kusursuz bir ajan sistemi şart olduğu için kurmadım. Her adım gerçekten çok eğlenceli olduğu için kurdum. Claude Code'u ilk kez bir shell script'ine pipe edip çalıştığını görmek keyifliydi. Telefondan Telegram mesajı atıp arka plandaki bir ajandan gerçek bir cevap almak keyifliydi. Zaten varış noktası da sürekli yer değiştiriyor. Keşfedilecek yeni bir Nether kalesi her zaman çıkıyor.
+
+Yeni başlıyorsanız son aşamayı dert etmeyin. Biraz ağaç yumruklayın. Bir terminal açıp Claude Code'u bir şeylere pipe edin, ne olduğuna bakın.
+
+Gerisi kendiliğinden geliyor.
