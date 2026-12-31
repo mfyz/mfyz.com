@@ -1,0 +1,141 @@
+---
+title: "Supply Chain Saldırılarına Karşı Hızlı npm ve pip Güvenlik Ayarları"
+description: "Son supply chain saldırılarından sonra pratik bir npm ve pip sıkılaştırma rehberi: install scriptlerini kapatmak, yeni paketleri bekletmek, Python'da hash zorunluluğu getirmek ve istisnaları kontrollü yönetmek."
+date: 2026-05-26
+slug: "supply-chain-saldirilarina-karsi-hizli-npm-ve-pip-guvenlik-ayarlari"
+tags: ["güvenlik", "npm", "python", "devops", "supply-chain"]
+lang: "tr"
+social_post: |
+  Son supply chain saldırılarından sonra tek bir varsayılanı değiştirdim: paket kurulumları otomatik kod çalıştırmamalı.
+
+  npm ve pip için hızlı ayarlar: scriptleri kapat, 7 gün gecikme koy, hash'li wheel şart koş.
+---
+
+Son dönemde peş peşe gelen supply chain saldırılarından sonra, sunucularımda ve geliştirme makinelerimde sıkıcı ama kritik bir varsayılanı değiştirdim:
+
+**Ben özellikle istemediğim sürece, paket kurulumları kendi kendine kurulum kodu çalıştırmamalı.**
+
+Bu konu artık teorik bir senaryo değil. [XZ backdoor](https://openssf.org/blog/2024/03/30/xz-backdoor-cve-2024-3094/) olayı, güvenilen bir upstream paketin ne kadar büyük hasar verebileceğini gösterdi. [`tj-actions/changed-files`](https://www.aquasec.com/blog/github-action-tj-actions-changed-files-compromised/) vakası, CI sırlarının ne kadar hızlı sızabildiğini ortaya koydu. [Axios npm saldırısı](https://www.stepsecurity.io/blog/axios-compromised-on-npm-malicious-versions-drop-remote-access-trojan) doğrudan `postinstall` yükü taşıyan bir bağımlılık üzerinden yürüdü. Microsoft'un [Mini Shai-Hulud raporu](https://www.microsoft.com/en-us/security/blog/2026/05/20/mini-shai-hulud-compromised-antv-npm-packages-enable-ci-cd-credential-theft/) da saldırganların artık doğrudan CI/CD erişim bilgilerini hedef aldığını bir kez daha hatırlattı.
+
+Dolayısıyla artık `npm install` veya `pip install` çalışan her makinede uygulamak istediğim hızlı güvenlik ayarları şunlar.
+
+## npm: install scriptlerini kapat ve yeni paketleri beklet
+
+Kullanıcı seviyesindeki npm ayarlarına şunları ekleyin:
+
+```bash
+npm config set --location=user ignore-scripts true
+npm config set --location=user allow-git none
+npm config set --location=user min-release-age 7
+npm config set --location=user audit true
+npm config set --location=user strict-ssl true
+npm config set --location=user save-exact true
+```
+
+Buradaki en kritik iki ayar şu:
+
+- `ignore-scripts=true` ile `preinstall`, `install` ve `postinstall` gibi npm lifecycle scriptlerinin otomatik çalışmasını durduruyorsunuz.
+- `min-release-age=7` ile npm'e yedi günden daha yeni yayınlanmış paket sürümlerini kurmamasını söylüyorsunuz.
+
+Bu yedi günlük bekleme kuralı tabi ki sihirli bir kalkan değil. Zararlı bir paket isterse bekleyebilir. Ama çoğu registry saldırısı ilk birkaç saat ya da gün içinde fark edilip kaldırılıyor. Açıkçası sunucularımın ya da CI runner'larımın bu ilk dalgada kurban olmasını istemiyorum.
+
+`min-release-age` için güncel bir npm sürümüne ihtiyacınız var. Ben sunucumda nvm üzerinden Node `24.16.0` sürümüne geçtim, onunla birlikte zaten npm `11.13.0` geldi. npm'i ayrıca güncellemem gerekmedi.
+
+## pip: sadece wheel, hash zorunluluğu ve aynı gecikme
+
+pip'in çalışma mantığı npm'den biraz farklı. Aynı genel `postinstall` lifecycle modeli yok ama kaynak koddan derlenen paketler (source build) kurulum sırasında yine build kodu çalıştırabiliyor. Dolayısıyla daha güvenli varsayılan şöyle: sadece hazır wheel paketleri, zorunlu hash kontrolü ve taze yüklemelere kapalı bir yapı.
+
+```bash
+python3 -m pip config --user set install.only-binary ':all:'
+python3 -m pip config --user set install.require-hashes true
+python3 -m pip config --user set install.uploaded-prior-to P7D
+python3 -m pip config --user set global.no-input true
+```
+
+Bu ayarlar gelişigüzel kurulumların hata vermesine sebep olur. Zaten istediğim de tam bu.
+
+Mesela terminalde şunu yazdığımda:
+
+```bash
+python3 -m pip install boltons==25.0.0
+```
+
+pip'in hash eksik diye itiraz etmesini istiyorum. Sunucu kurulumları PyPI o an ne döndürüyorsa oradan değil, sürümleri sabitlenmiş ve hash'lenmiş bir requirements dosyasından gelmeli.
+
+pip kendi dokümantasyonunda hem [hash kontrol modunu](https://pip.pypa.io/en/stable/topics/secure-installs/#hash-checking-mode) hem de [`uploaded-prior-to`](https://pip.pypa.io/en/stable/cli/pip_install/#cmdoption-uploaded-prior-to) seçeneğini detaylı anlatıyor.
+
+## Kurulum alışkanlıklarını da değiştirmek lazım
+
+Konfigürasyon baya yardımcı oluyor ama alışkanlıklar da en az onun kadar önemli.
+
+Node projelerinde şunu kullanmak yerine:
+
+```bash
+npm install
+```
+
+bunu tercih edin:
+
+```bash
+npm ci
+```
+
+`package-lock.json` dosyasını mutlaka repoda tutun.
+
+Python projelerinde ise hash içeren kilitli bir dosyadan kurulum yapın:
+
+```bash
+python3 -m pip install -r requirements.lock.txt
+```
+
+Bir proje bunu henüz yapamıyorsa, bu aslında çok değerli bir sinyal. Kurulum süreciniz hala güvene ve şanslı zamanlamaya dayanıyor demektir.
+
+## İstisnalar için açık ve kontrollü bir yol bırakın
+
+Bazı paketler gerçekten install scriptine ihtiyaç duyuyor. Native modüller derleme yapıyor. Kimi araçlar platforma özel binary indiriyor. Bazı repolar ise Git hook'larını kurmak için `prepare` scriptini kullanıyor.
+
+Sorun değil, yeter ki bunu açık ve bilinçli şekilde yapın.
+
+Güvendiğiniz kurulum komutlarını kendiniz elle çalıştırın:
+
+```bash
+npm run prepare
+```
+
+Ya da native bağımlılıkları içinde hiçbir gizli bilginin olmadığı, kullan-at bir ortamda derleyin:
+
+- SSH agent yok
+- npm veya PyPI token'ı yok
+- cloud erişim anahtarları yok
+- production `.env` dosyası yok
+- kısıtlı dış ağ erişimi
+
+Sonra ortaya çıkan derlenmiş çıktıyı (artifact) gerçek ortama kopyalayın.
+
+Amaç "asla kurulum kodu çalıştırma" değil. Amaç, derinlerdeki her transitive bağımlılığın varsayılan olarak kafasına göre kurulum kodu çalıştırmasını engellemek.
+
+## Nereden başlardım?
+
+İlk olarak sunuculardan ve CI ortamlarından başlayın:
+
+1. npm install scriptlerini kapatın.
+2. npm için yedi günlük release gecikmesi ekleyin.
+3. pip'i sadece wheel kuracak, hash isteyecek ve yedi gün gecikmeli çalışacak şekilde ayarlayın.
+4. `npm ci` ve kilitli Python requirements dosyaları kullanın.
+5. İstisnaları gizli bilgilerin bulunmadığı bir sandbox ortama taşıyın.
+
+Bu adımlar her supply chain problemini çözmüyor. Bir paketi `import` ettiğinizde çalışan zararlı kodu yakalamaz. Ele geçirilmiş her maintainer hesabından da sizi tek başına kurtarmaz.
+
+Ama çok tehlikeli bir varsayılanı ortadan kaldırıyor:
+
+**Bağımlılık kurmak, sırlarla dolu makinelerde otomatik olarak kod çalıştırmak anlamına gelmemeli.**
+
+Yapması baya küçük bir değişiklik, getirisi ise gerçekten büyük.
+
+## Kaynaklar
+
+- [npm config docs](https://docs.npmjs.com/cli/v11/using-npm/config/)
+- [pip secure installs](https://pip.pypa.io/en/stable/topics/secure-installs/)
+- [pip install options](https://pip.pypa.io/en/stable/cli/pip_install/)
+- [Microsoft: Mini Shai-Hulud](https://www.microsoft.com/en-us/security/blog/2026/05/20/mini-shai-hulud-compromised-antv-npm-packages-enable-ci-cd-credential-theft/)
+- [StepSecurity: Axios compromised on npm](https://www.stepsecurity.io/blog/axios-compromised-on-npm-malicious-versions-drop-remote-access-trojan)
