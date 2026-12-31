@@ -1,0 +1,247 @@
+---
+title: "Sadece Postgres ile Durable Queue Worker'lar"
+description: "Küçük arka plan işlerinin çoğu için düz bir Postgres kuyruğu yetiyor. Absurd ise işin workflow hafızasına ihtiyacı olduğunda (checkpoint, retry, bekleme, event ve çökme sonrası devam etme) ilginçleşiyor."
+date: 2026-06-09
+slug: "sadece-postgres-ile-durable-queue-workerlar"
+tags:
+  [
+    "postgres",
+    "queues",
+    "workers",
+    "durable-execution",
+    "typescript",
+    "otomasyon",
+  ]
+lang: "tr"
+social_post: |
+  Çoğu arka plan işi için düz bir Postgres kuyruğu yetiyor. İşler checkpoint, retry, bekleme ve dış event gerektiren bir workflow'a dönünce Absurd baya ilginçleşiyor, hem de ekstra servis eklemeden.
+---
+
+İki senede bir kendimi yine arka plan işlerini (background tasks) baştan çözerken buluyorum.
+
+Yeni stack, yeni hosting, yeni deployment düzeni, yeni altyapı kısıtları. Neredeyse değişmeyen tek şey veritabanı tercihi oluyor. Seçim bana kalırsa varsayılanım hep Postgres.
+
+2019'da bir sürü küçük Heroku başlangıç reposunun yanında bir [Heroku queue worker örneğim](/using-heroku-for-a-quick-development-environment/) vardı. 2020'de ise [GitLab zamanlanmış pipeline'larını arka plan worker'ı olarak kullanmayı](/using-gitlab-com-as-your-background-workers-using-ci-schedules/) yazmıştım, çünkü zamanlanmış scriptler için ayrı bir daemon yönetmek istemiyordum.
+
+Farklı kuyruk ve arka plan işi senaryoları için Vercel, Netlify ve Cloudflare Workers da kullandım. En son kişisel araçların şaşırtıcı bir kısmı için [Markdown ve JSON'un yettiğini](/all-you-need-is-markdown-and-json/) yazdım, sonra bu düz dosya fikrini baya ileri götürüp heartbeat'leri, zamanlamaları ve agent durumlarını tamamen Markdown ve JSON dosyalarıyla yönettim.
+
+Her seferinde aynı refleksle hareket ediyorum: elimde zaten var olan altyapıyla başla, yeni parçaları ancak hata senaryoları bunu gerçekten gerektirdiğinde ekle.
+
+Arka plan işleri başta çok basit görünüyor. İşi bir yere koy. Bir worker çalıştır. İş bitince tamamlandı diye işaretle.
+
+Asıl dert sonradan geliyor. İş bir ödemenin tam ortasında patladığında, bir webhook beklediğinde, deploy sonrası tekrar denendiğinde ya da daha önce tam olarak ne yapıldığını kanıtlamanız gerektiğinde işler karışıyor.
+
+Çoğunlukla zor olan kısım kuyruğun kendisi değil.
+
+Asıl zor olan kısım hafıza.
+
+## Postgres'i kuyruk olarak kullanmak hiç de absürt değil
+
+Postgres, kuyruk benzeri worker'lar kurmak için gereken temel malzemelere uzun zamandır sahip. En kritik parça da `SELECT ... FOR UPDATE SKIP LOCKED`.
+
+[Postgres 18 `SELECT` dokümantasyonu](https://www.postgresql.org/docs/18/sql-select.html), `SKIP LOCKED` ifadesini kuyruk benzeri bir tablodan aynı anda okuma yapan birden fazla tüketicinin kilit çakışmasından kaçınması için bir yol olarak anlatıyor. Aynı doküman, kilitli satırları atlamanın size verinin tutarsız bir görünümünü vereceği konusunda da uyarıyor.
+
+Bu uyarı önemli. İş verilerinin tutarlı bir görünümüne ihtiyacım varken bunu akıllıca bir sorgu numarası diye kullanmam. Ama kuyruktan iş kapma senaryosunda bu tutarsızlık zaten işimizi gören şey.
+
+En küçük hali şöyle görünüyor:
+
+```sql
+WITH next_job AS (
+  SELECT id
+  FROM jobs
+  WHERE status = 'pending'
+  ORDER BY created_at
+  LIMIT 1
+  FOR UPDATE SKIP LOCKED
+)
+UPDATE jobs
+SET
+  status = 'running',
+  locked_at = now()
+FROM next_job
+WHERE jobs.id = next_job.id
+RETURNING jobs.*;
+```
+
+Bunu birden fazla worker'dan transaction içinde çalıştırıyorsunuz. Bir worker bir satırı kilitliyor. Diğer worker'lar o kilitli satırı atlayıp sıradaki başka satırları alıyor. Olay temelde bu.
+
+[Crunchy Data'nın native Postgres kuyruk yazısı](https://www.crunchydata.com/blog/message-queuing-using-native-postgresql), `SKIP LOCKED` yaklaşımının eşzamanlı worker'lara neden çakışmayan batch'ler verdiğini çok temiz anlatıyor. Konuyu öğrenmek için gayet iyi bir örnek.
+
+Ama production kuyrukları zamanla diş çıkarıyor.
+
+Bir noktada retry, backoff, dead-letter yönetimi, idempotency, temizlik, inceleme araçları, şema migration'ları ve loglarda kazı yapmadan "123 numaralı işe ne oldu?" sorusuna cevap verecek bir yapı istiyorsunuz.
+
+O noktaya gelince ufak tabloyu sonsuza kadar büyütmek yerine oturmuş bir kütüphane kullanmayı tercih ederim.
+
+## Postgres tabanlı kuyruk seçenekleri
+
+Halihazırda baya sağlam Postgres tabanlı kuyruk seçenekleri var. Absurd ilginç bir proje, ama iş sadece "şu tek görevi biraz sonra yap" ise ilk uzanacağım araç değil.
+
+**PGMQ** saf kuyruk karşılaştırması için iyi bir referans. [PGMQ](https://github.com/pgmq/pgmq) size Postgres içinde SQS benzeri bir kuyruk veriyor: visibility timeout, açık silme/arşivleme davranışı, FIFO desteği ve topic yönlendirme var, ekstra bir worker servisi gerekmiyor. Şu an Postgres 14'ten 18'e kadar destekliyor.
+
+**pg-boss** Node ve Postgres tarafında ilk bakacağım kuyruk kütüphanesi. [pg-boss](https://github.com/timgit/pg-boss) arkada `SKIP LOCKED` kullanıyor ve bir iş kuyruğundan bekleyeceğiniz olgun özelliklerin çoğuna sahip: transaction içinde kuyruğa ekleme, cron zamanlama, backoff ile otomatik retry, önceliklendirme, dead-letter kuyrukları, kuyruk politikaları, dashboard paketi, proxy paketi ve ORM'ler için transaction adaptörleri.
+
+**Graphile Worker** yine Node ve Postgres tarafında baya olgun bir başka seçenek. [Graphile Worker](https://github.com/graphile/worker) kütüphane olarak çalışabiliyor ve [`addJob()` dokümantasyonu](https://worker.graphile.org/docs/library/add-job) anlık veya gecikmeli işler, maksimum deneme sayısı, değiştirme veya tekilleştirme (dedupe) için job key kullanımı ve toplu işler (batch jobs) gösteriyor. Tekrarlayan görev desteği de var.
+
+**Solid Queue** bu fikrin Rails tarafındaki karşılığı. [Solid Queue](https://github.com/rails/solid_queue/) yeni Rails 8 uygulamalarında varsayılan olarak geliyor; gecikmeli işleri, eşzamanlılık kontrollerini, tekrarlayan işleri, öncelikleri ve kuyruk duraklatmayı destekliyor, veritabanı destekliyorsa da `FOR UPDATE SKIP LOCKED` kullanıyor.
+
+Pratik ayrım şu:
+
+Her iş tek bir çalışma birimiyse normal bir kuyruk kullanın.
+
+İşin birbirinden ayrı ve kalıcı olması gereken birkaç aşaması varsa ve o aşamaların durumu önemliyse, artık bir workflow tarif ediyorsunuz demektir.
+
+## Absurd nerede farklılaşıyor?
+
+[Absurd](https://github.com/earendil-works/absurd), düz bir mesaj kuyruğundan ziyade dayanıklı workflow çalıştırmaya (durable workflow execution) daha yakın duruyor.
+
+Armin Ronacher bunu Kasım 2025'te [Absurd Workflows: Durable Execution With Just Postgres](https://lucumr.pocoo.org/2025/11/3/absurd-workflows/) yazısıyla duyurdu. Tasarımı bilinçli olarak küçük tutulmuş: Postgres hem kuyruğu hem workflow durumunu saklıyor, dayanıklılık mantığının çoğu SQL tarafında yaşıyor ve worker'lar kapasiteleri oldukça görev çekiyor.
+
+Absurd bir görevi adımlara (step) bölüyor. Her adım bir checkpoint. Bir adım bittiğinde sonucu Postgres'e yazılıyor. Worker ölürse ya da görev yeniden denenirse, Absurd tamamlanmış adımların sonuçlarını veritabanından yüklüyor ve kaldığı bir sonraki adımdan devam ediyor.
+
+Bunun dışında bekleme (sleep) ve dış event desteği de var. Kodun normal bir kuyruk worker'ından farklı hissettirmeye başladığı yer de tam burası.
+
+```mermaid
+%% width=520 center border
+flowchart TD
+  Enqueue["siparişi kuyruğa al"] --> Store[("Postgres kuyruk + durum")]
+  Worker["worker"] -->|"görevi al"| Store
+  Store --> Reserve["stok ayır"]
+  Reserve --> Payment["ödeme al"]
+  Payment --> Invoice["fatura oluştur"]
+  Invoice --> Wait{"kargo paketlendi mi?"}
+  Wait -->|"henüz değil: uyu"| Store
+  Event["kargo event'i gönder"] -->|"event kaydedildi"| Store
+  Store -->|"event sonrası devam et"| Wait
+  Wait -->|"evet"| Email["e-posta gönder"]
+  Email --> Done["görev tamamlandı"]
+```
+
+Görev hala bildiğiniz normal uygulama kodu. Ama artık adım sınırları aynı zamanda dayanıklılık sınırlarına dönüşüyor.
+
+Bu yaklaşım "fonksiyonu baştan çalıştır ve idempotency her şeyi kurtarır diye um" mantığından baya farklı hissettiriyor.
+
+## Küçük bir örnek
+
+Bu tarz bir workflow için sade bir kurulum örneği paylaşayım. Bilinçli olarak sıkıcı ve düz tuttum:
+
+- Node.js ve TypeScript
+- `absurd-sdk`
+- Docker Compose ile Postgres
+- Şema kurulumu, kuyruk oluşturma ve görev inceleme için `absurdctl`
+- Düz CLI scriptleri
+- Web arayüzü yok
+
+Demo görevin adı `order-fulfillment`.
+
+```ts
+app.registerTask({ name: "order-fulfillment" }, async (order, ctx) => {
+  const inventory = await ctx.step("reserve-inventory", async () => {
+    return await reserveInventory(
+      order.items,
+      `${ctx.taskID}:reserve-inventory`
+    );
+  });
+
+  const payment = await ctx.step("charge-payment", async () => {
+    return await chargePayment(
+      order.amountCents,
+      `${ctx.taskID}:charge-payment`
+    );
+  });
+
+  const invoice = await ctx.step("generate-invoice", async () => {
+    return await generateInvoice(
+      order.orderId,
+      `${ctx.taskID}:generate-invoice`
+    );
+  });
+
+  const shipment = await ctx.awaitEvent(`shipment.packed:${order.orderId}`, {
+    stepName: "wait-for-shipment-packed",
+  });
+
+  await ctx.step("send-email", async () => {
+    return await sendEmail(
+      order.customerEmail,
+      shipment,
+      `${ctx.taskID}:send-email`
+    );
+  });
+
+  return { inventory, payment, invoice, shipment };
+});
+```
+
+Örnekteki dış servis çağrıları sahte. Çift çalışan yan etkileri kolayca görebilmek için yerel bir JSON dosyasına yazıyorlar.
+
+Buradaki önemli detay idempotency key. Her dış servis sınırı `ctx.taskID` üzerinden bir anahtar üretiyor. Böylece süreçler çakışsa ya da bir retry aynı yan etki noktasına tekrar gelse bile dış sistemin elinde sabit bir anahtar oluyor.
+
+Hızlı başlangıç akışı temelde şöyle:
+
+```bash
+npm run db:up
+npm run db:init
+npm run enqueue
+npm run worker
+npm run emit:shipment
+npm run inspect -- <task-id>
+```
+
+Bir de hata demosu var:
+
+```bash
+npm run demo:failure
+```
+
+Bu demo ilk worker turunda `generate-invoice` adımını bilerek patlatıyor. Çıktı şöyle görünüyor:
+
+```text
+First worker pass, with FAIL_STEP=generate-invoice
+[side-effect] reserve-inventory created ...
+[side-effect] charge-payment created ...
+[absurd] task execution failed: Error: Forced failure at generate-invoice
+
+Second worker pass, failure cleared
+[side-effect] generate-invoice created ...
+```
+
+İkinci turda nelerin eksik olduğuna dikkat edin: `reserve-inventory` ve `charge-payment` yok.
+
+O adımlar zaten checkpoint olarak kaydedildiği için Absurd sonuçlarını Postgres'ten geri yüklüyor ve doğrudan patlayan adımdan devam ediyor. Kargo event'i geldiğinde de görev uyanıp e-postayı gönderiyor.
+
+Fikri ilginç bulmamın sebebi tam olarak bu. Kuyruk hikayenin sadece yarısı. Görevin kendi hafızası var.
+
+## Nerede kullanırım, nerede kullanmam?
+
+En tatlı kullanım alanı, Postgres'in zaten ana uygulama veritabanı olduğu küçük ve orta ölçekli projeler. Önemli veriyi ona zaten emanet ediyorsunuz. Kuyruğu ve workflow checkpoint'lerini de onun tutması gayet mantıklı bir sonraki adım olabiliyor.
+
+Çok adımlı, dayanıklı iş akışına ihtiyacım varsa ama henüz yeni bir operasyon yüzeyi açmak istemiyorsam Absurd'ü denerim.
+
+Sipariş hazırlama bariz örnek, ama benim asıl ilgimi çeken kısım dahili ve agent tarzı workflow'lar: bir LLM çağıran, sonucu kaydeden, bir tool çalıştıran, sonra bir insan onayı ya da webhook bekleyip kaldığı yerden devam eden görevler. Bunları tek bir kapalı iş gibi modellemek baya can sıkıcı oluyor çünkü tüm işi baştan denemek pahalı ya da riskli adımları tekrarlatabiliyor.
+
+Self-hosted ürünler için de ciddi şekilde düşünürüm. Kurulum için Postgres istemek çoğu zaman sorun değil. Ama Postgres, Redis, ayrı bir workflow servisi, bir dashboard süreci ve bambaşka bir operasyon modeli istemek çok daha ağır bir yük.
+
+Absurd'ün pull tabanlı modeli de bu kafaya çok uyuyor. Worker'lar Postgres'i poll ediyor. HTTP endpoint'inizi dürten bir push koordinatörü yok, ilk workflow'u çalıştırmak için ayağa kaldırmanız gereken ayrı bir orkestrasyon servisi yok.
+
+Yüksek hacimli bir streaming sistemi için Absurd kullanmam.
+
+Bölgeler arası (cross-region) kuyruk ihtiyacı için kullanmam.
+
+Bugün en kanıtlanmış kuyruk dashboard'una, yönetilen (hosted) operasyonlara, derin framework entegrasyonuna ve yılların production tecrübesine ihtiyaç duyan bir ekip için de seçmem.
+
+Olgunluk konusunda da dürüst olmak lazım. [TypeScript SDK README dosyası](https://raw.githubusercontent.com/earendil-works/absurd/main/sdks/typescript/README.md) bunun hala erken bir deney olduğunu ve production'a hazır olmadığını söylüyor. Öte yandan Armin'in Nisan 2026'daki devam yazısı [Absurd In Production](https://lucumr.pocoo.org/2026/4/4/absurd-in-production/), Earendil'in bunu production'da çalıştırdığını ve claim yönetimini, watchdog'ları, lease mekanizmasını, event yarışlarını (race), CLI aracını ve Habitat dashboard'unu sertleştirdiğini anlatıyor.
+
+Bu gerilim benim için sorun değil, aksine aracı kafamda nereye koyacağımı netleştiriyor.
+
+Umut veren bir tasarım. Yazarları tarafından gerçek ortamda kullanılıyor. Ama hala genç.
+
+Dolayısıyla ben yine istediğim hata davranışını veren en küçük operasyonel yüzeyle başlardım.
+
+Çoğu iş için bu normal bir Postgres kuyruğu demek. İş gerçekten tek bir çalışma birimiyse PGMQ, pg-boss, Graphile Worker, Solid Queue ya da basit bir `SKIP LOCKED` tablosu fazlasıyla iş görür.
+
+Ama işin hafızası olmaya başladığında düz bir kuyruk karmaşıklığı uygulama kodunuza sızdırmaya başlıyor. Önce durum tabloları ekliyorsunuz. Sonra retry tabloları. Sonra webhook eşleştirme. Sonra "bu adım daha önce çalıştı mı?" kontrolleri. Sonra da bütün o karmaşayı incelemek için bir script yazıyorsunuz.
+
+Absurd'ün bakmaya değer hale geldiği çizgi tam orası.
+
+Postgres her şeyi yapmalı diye değil. Bazen gerçek veri zaten Postgres'te yaşıyor ve worker'ın tek ihtiyacı güvenle ilerleyecek kadar hafıza.
