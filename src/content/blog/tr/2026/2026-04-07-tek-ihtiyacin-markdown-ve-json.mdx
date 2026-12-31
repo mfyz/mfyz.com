@@ -1,0 +1,106 @@
+---
+title: "Tek İhtiyacın Markdown ve JSON"
+description: "Kişisel araçların, AI iş akışlarının ve küçük uygulamaların çoğu için henüz gerçek bir veritabanına gerek yok. Frontmatter'lı Markdown ve düz JSON sandığınızdan çok daha uzağa götürüyor."
+date: 2026-04-07
+slug: "tek-ihtiyacin-markdown-ve-json"
+tags: ["markdown", "json", "ai", "verimlilik", "geliştirici-araçları", "otomasyon"]
+lang: "tr"
+social_post: |
+  Çoğu küçük araç için henüz gerçek bir veritabanına gerek yok. Frontmatter'lı Markdown, düz JSON, bash, jq ve duckdb insanı şaşırtacak kadar ileri götürüyor. Hele işin içinde AI ajanları varsa düz dosyalar rakipsiz.
+---
+
+Kendi işlerinizi yönetmek için küçük bir uygulama yapmaya karar verdiğinizi düşünün. Her şey olabilir: kişisel bir dashboard, yazı yazma akışı, notlarınızı tuttuğunuz bir düzen ya da ufak bir AI ajan kurulumu. Daha bu şeyin gerçekten işe yarayıp yaramayacağını bile bilmeden kendinizi Postgres şemaları, ORM'ler, migration'lar, admin panelleri, API katmanları ve senkronizasyon dertleri düşünürken buluyorsunuz.
+
+Oysa bütün veri birkaç klasöre rahatça sığacak kadar az.
+
+Bence insanlar veritabanına gereğinden çok erken uzanıyor. Veritabanları kötü olduğundan değil, ben de seviyorum ve her gün kullanıyorum. Ama şaşırtıcı derecede uzun bir süre boyunca **Markdown ve JSON fazlasıyla yetiyor**. Hele AI ajanlarıyla çalışıyorsanız başlamak için çoğu zaman en iyi yer orası.
+
+## İnsanların okuyup yazdığı içerikler için Markdown zaten yeterli
+
+Markdown'ın bu kadar iyi çalışmasının sebebi ayağa dolanmaması. İstediğiniz yerde açarsınız, her editörde düzenlersiniz, GitHub'da okursunuz, git ile farkını görürsünüz ve onu üreten uygulama bir gün yok olsa bile verinizi sorunsuzca kurtarırsınız.
+
+Günlük olarak okuyup yazdığımız çoğu şey için sunduğu yapı zaten yeterli. Başlıklar, linkler, listeler, alıntılar, kod blokları ve arada bir tablo; notları, dokümanları, blog yazılarını, kontrol listelerini, prompt'ları, runbook'ları ve görev dosyalarını hiç zorlanmadan taşır. Çoğu zaman daha zengin biçimlendirme gerçek bir problemi çözmüyor.
+
+Ben hata verdiğinde bile dağılmayan sistemleri seviyorum. Markdown dosyalarıyla dolu bir klasör tam olarak öyle.
+
+## Frontmatter, Markdown'ı programlanabilir yapıyor
+
+Düz Markdown tek başına kullanışlı. **Frontmatter eklenmiş Markdown** ise başlı başına bir sisteme dönüşüyor.
+
+Dosyanın tepesine ufak bir YAML bloğu eklediğinizde o dosya artık sadece bir metin belgesi olmaktan çıkıyor. Script'lerinizin sorgulayıp güncelleyebildiği yapılandırılmış bir kayda dönüşüyor:
+
+```md
+---
+title: "Fix homepage copy"
+status: "draft"
+priority: 8
+project: "mfyz.com"
+tags: ["writing", "marketing"]
+due: 2026-04-01
+---
+
+Rewrite the hero section and tighten the CTA.
+```
+
+Artık aynı dosya iki işi birden yapıyor. Bir insan açıp rahatça okuyabiliyor, bir program da alanlarına göre filtreleyip sıralayabiliyor. Blog yazıları, görevler, yer imleri, içerik takvimleri, notlar, okuma listeleri ve her kaydın tek bir dosya olduğu tüm hafif veritabanı kurguları için bu kadarı yetiyor.
+
+Veri doğrudan dosyalarda durduğu için elinizin altındaki standart araçlarla anında inceleyebiliyorsunuz:
+
+```bash
+rg 'status: "draft"' ~/life/Projects
+rg 'tags:.*ai' ~/life/Notes
+find ~/life/Tasks -name '*.md' | wc -l
+```
+
+Dashboard gerekmiyor. Uygulama ayağa kaldırmak gerekmiyor. Sadece dosyalar var.
+
+## AI ajanları ve shell araçları dosyalarla düşündüğünüzden çok daha iyi çalışıyor
+
+Bu yaklaşım bugün eskisinden de önemli çünkü AI ajanları dosya tabanlı sistemlerde resmen parlıyor.
+
+Tabi ki ajanlar API'lerle, veritabanlarıyla ve harici servislerle de konuşabiliyor. Ama düz dosyalar onlar için hala çalışması en kolay ortam. Dosyayı oku, içinde ara, güncelle, yeni dosya oluştur, diff'e bak. Bir ajan için bundan daha doğal bir döngü yok.
+
+Aynısı shell araçları için de geçerli. İnsanlar bazen yerel dosyalara ilkel bir yöntemmiş gibi bakıyor ama modern bir SSD ile birkaç iyi CLI aracının neler yapabildiğini unutuyor. Binlerce Markdown ve JSON dosyası içinde arama yapmak o kadar hızlı ki bir süre sonra performans diye bir şeyi düşünmeyi bırakıyorsunuz.
+
+Arama için `rg`, JSON dönüştürmek için `jq`, dosyalar üzerinde SQL çalıştırmak için `duckdb`. Bu üçlü bir araya gelince işler baya acayip bir hal alıyor:
+
+```bash
+rg -l 'project: "mfyz.com"' ~/life/Todos
+```
+
+Bu tek satır bir projeye ait tüm görevleri buluyor.
+
+```bash
+jq '.items[] | select(.status == "open") | .title' tasks.json
+```
+
+Bu komut bir JSON dosyasındaki açık kayıtların başlıklarını çekiyor.
+
+```bash
+duckdb -c "
+  SELECT json_extract_string(j, '$.title') AS title
+  FROM read_json_auto('data/*.json') t(j)
+"
+```
+
+Bu da bir klasör dolusu JSON dosyası üzerinde doğrudan SQL sorgusu çalıştırıyor.
+
+O yüzden sürekli Bash ve diskinizin insanların sandığından çok daha yetenekli olduğunu söylüyorum. "Artık gerçek bir backend lazım" dediğimiz anların çoğu aslında yerel dosyalarla ne kadar uzağa gidebileceğimizi unuttuğumuz anlar.
+
+## İnsan yazıyorsa Markdown, makine üretiyorsa JSON
+
+Benim pratik kuralım baya basit. Bir şeyi insanlar yazıp okuyorsa çoğunlukla Markdown tercih ediyorum. Ağırlıklı olarak programlar üretiyor, bir yerden bir yere aktarıyor veya güncelliyorsa JSON kullanıyorum.
+
+Dolayısıyla yazılar, notlar, dokümanlar, prompt'lar ve görev kayıtları doğal olarak Markdown'da duruyor. API yanıtları, cache verileri, yapılandırılmış dışa aktarımlar, otomasyon durumları ve iç içe konfigürasyonlar da JSON'da.
+
+Bu iki format insanı şaşırtacak kadar geniş bir alanı kapsıyor. Markdown içeriği okunaklı tutuyor, JSON ise her yerde geçerli bir yapı sunuyor. İkisi de ajanların incelemesi, düzenlemesi ve dönüştürmesi için son derece rahat.
+
+## Bu yaklaşım nerede tıkanır?
+
+Her şeyin bir sınırı var tabi ki.
+
+Yoğun eşzamanlı erişime (concurrency), sıkı transaction garantilerine veya sürekli karmaşık ilişkisel sorgulara ihtiyaç duyduğunuz noktada klasör dolusu dosya artık ana veritabanınız olmaktan çıkar. Ayrıca frontmatter içine makine tarafından yönetilen daha fazla yapı sıkıştırmaya başladıkça dosya çirkinleşir. Bu genelde o kaydın JSON olmak istediğine ya da sistemin artık gerçek bir veritabanına hazır olduğuna işarettir.
+
+Ama o sınır insanların sandığından çok daha geç geliyor.
+
+Kişisel bir araç, hafif bir şirket içi uygulama, içerik akışı ya da AI destekli bir sistem kuruyorsanız klasörler, Markdown, frontmatter ve JSON ile başlamak çoğu zaman en yüksek verimi veren hamle. İhtiyaç doğarsa sonradan büyütürsünüz. Birçok proje o noktaya hiç gelmiyor bile.
