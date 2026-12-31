@@ -1,0 +1,206 @@
+---
+title: "Markdown, SQLite ve CSV ile Küçük Veri Defterleri Oluşturmak"
+description: "CSV raporları için küçük ve yerel bir veri defteri akışı: açık veriyi çek, SQLite'a yükle, Markdown içinde SQL yaz ve grafikli statik HTML raporu üret."
+date: 2026-06-30
+slug: "markdown-sqlite-ve-csv-ile-kucuk-veri-defterleri-olusturmak"
+tags: ["markdown", "sqlite", "csv", "veri", "nodejs"]
+lang: "tr"
+social_post: >-
+  Markdown, SQLite ve CSV ile sıfır bağımlılıklı küçük bir veri defteri akışı
+  kurdum. Hava durumu verilerini çekip SQLite'a atıyor, Markdown içindeki SQL
+  bloklarıyla otomatik statik HTML rapor ve SVG grafik üretiyor.
+---
+
+import ImageZoom from "@components/ImageZoom.astro";
+
+AI agent'lar küçük veri raporlarından beklediğim şeyi baya değiştirdi.
+
+Artık bir agent'a CSV dosyasını verip grafikli, temiz bir HTML analizi istemek gayet normal. Tek seferlik hızlı işler için bunun üstüne çıkmak zor. Ama her raporun da günün modasına uyup tek kullanımlık, üretilip kenara atılan bir HTML yığınına dönüşmesini istemiyorum.
+
+Aynı raporu gelecek hafta tekrar çalıştırmam gerekirse, tek bir sorguyu değiştirmek istersem, veriye kendim göz atmak ya da bir grafiği sunumda tekrar kullanmak istersem tekrar edilebilir kısımların düzenli kalmasını isterim. Yani kaynak CSV dosyaları, SQL sorguları, rapor şablonları ve grafik üretimi yerli yerinde durmalı.
+
+Bir yandan da bu kurulumun anında bir Python/Jupyter ortamına, başlı başına bir dashboard uygulamasına ya da arka planda sürekli açık tutmam gereken bir dev server'a dönüşmesini istemiyorum. İş gerektirdiğinde hepsi gayet iyi araçlar, ama bu ölçekteki bir iş için gereğinden fazla ağır kalıyorlar.
+
+Ve mümkünse sadece CSV dosyalarını tablo ve SVG'ye çevirmek için bir yığın npm paketine de ihtiyaç duymamalı.
+
+Dolayısıyla Markdown, SQLite, CSV dosyaları ve düz Node.js kullanarak küçük bir veri defteri (data notebook) akışı kurdum.
+
+Bunun için ufak bir açık kaynak repo açtım: [markdown-data-notebooks](https://github.com/mfyz/markdown-data-notebooks). Üretilen raporun hem [GitHub'ın doğrudan önizleyebildiği Markdown versiyonu](https://github.com/mfyz/markdown-data-notebooks/blob/main/reports/weather_report.md) hem de [GitHub Pages üzerinde yayınlanan HTML versiyonu](https://mfyz.github.io/markdown-data-notebooks/reports/weather_report.html) var.
+
+## İstediğim yapı
+
+Notebook hissi veren ama normal geliştirici araçlarına yakın duran bir şey istiyordum.
+
+Akış şöyle olmalıydı:
+
+```mermaid
+%% width=760 center
+flowchart LR
+  Pull["açık veriyi<br/>çek"] --> CSV["CSV dosyalarını<br/>yaz"]
+  CSV --> DB["SQLite DB<br/>oluştur"]
+  DB --> SQL["SQL bloklarını<br/>çalıştır"]
+  SQL --> Report["Markdown + HTML<br/>rapor üret"]
+```
+
+Hepsi bu.
+
+Dashboard sunucusu yok. Notebook runtime'ı yok. Veritabanı servisi yok. npm bağımlılığı bile yok. Sadece script'ler ve şablonlardan oluşan yerel bir repo.
+
+Kurduğum yaklaşım baya sade: Markdown belge yüzeyi, SQLite sorgu motoru, CSV dosyaları da girdi tabloları olarak çalışıyor. SQLite arada durduğu için veri tek bir CSV de olabilir, birbiriyle join edilmiş birden fazla CSV de. Çıktı blokları tablo ya da grafik olabiliyor, ama raporun kendisi düz Markdown içinde tanımlı kalıyor.
+
+Nasıl göründüğüne bakalım. Bir tablo, Markdown dosyasının içinde fenced bir SQL bloğu olarak duruyor:
+
+````markdown
+```sql:table
+SELECT
+  city AS "City",
+  avg_temp_c AS "Avg C",
+  total_precipitation_mm AS "Rain mm"
+FROM location_weather_summary
+ORDER BY avg_temp_c DESC
+```
+````
+
+Generator bu SQL'i yerel SQLite veritabanına karşı çalıştırıyor ve bloğu doğrudan bir Markdown tablosuyla değiştiriyor. Aynı mantık grafikler için de geçerli:
+
+````markdown
+```sql:bar-chart(title="Average temperature by city")
+SELECT
+  city AS label,
+  avg_temp_c AS value
+FROM location_weather_summary
+ORDER BY avg_temp_c DESC
+```
+````
+
+Tabi ki bu yeni bir fikir değil. Literate programming, notebook'lar, statik site üreticileri ve SQL tabanlı BI araçlarının hepsi benzer bir kalıbın etrafında dönüyor. Benim istediğim, tek bir repoya sığan ve tek oturuşta baştan sona anlaşılabilen ufak bir versiyondu.
+
+## Neden hava durumu verisi?
+
+Demo verisi olarak herkese açık, herkesin aşina olduğu ama grafik çıkarmaya da değecek bir şey istedim. Hava durumu bunun için biçilmiş kaftan.
+
+Seed script'i önce [Open-Meteo Geocoding API](https://open-meteo.com/en/docs/geocoding-api) üzerinden şehir bilgilerini, ardından [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api) üzerinden 2024 yılına ait günlük hava durumu verilerini çekiyor. Sonuçta repoda iki CSV dosyası oluşuyor:
+
+- `locations.csv` içinde şehir, ülke, koordinatlar, zaman dilimi, rakım ve nüfus bilgileri var.
+- `daily_weather.csv` içinde her şehir ve gün için bir satır bulunuyor: hava durumu kodu, sıcaklık, yağış ve rüzgar hızı.
+
+Bu iki dosya, özel bir veri dışa aktarımına gerek kalmadan join, filtreleme, özetler, tablolar, bar grafikler ve pasta grafikleri göstermek için gayet yeterli bir zemin sağlıyor.
+
+İlk özet tablosu oldukça temel, ama asıl amaç da zaten bu. Birkaç yerel CSV dosyası bile işe yarar sorular sormak için yetiyor.
+
+<ImageZoom
+  src="/images/blog/2026/markdown-data-notebooks/chart-03-average-temperature-by-city.svg"
+  alt="Singapur, Kahire, Buenos Aires, Tokyo, İstanbul, New York, Londra ve Reykjavik için 2024 ortalama sıcaklıklarını gösteren bar grafik"
+/>
+
+Bir raporda görmek istediğim grafik tam olarak böyle bir şey. Koca bir dashboard ya da büyük bir veri görselleştirme projesi değil. Verideki örüntüyü bir bakışta görünür kılacak kadar görsel yapı yeterli.
+
+## Veritabanı adımı
+
+Proje arada küçük sorgu motoru olarak SQLite kullanıyor.
+
+Normalde böyle bir iş için doğrudan `better-sqlite3` ya da `sql.js` paketlerine uzanırdım. İkisi de sağlam seçenekler. Ama bu denemede reponun sıfır bağımlılıkla çalışmasını istedim, dolayısıyla Node'un yerleşik [`node:sqlite`](https://nodejs.org/api/sqlite.html) modülünü kullandım.
+
+Bu tercihin bir bedeli var tabi. `node:sqlite` güncel Node sürümlerinde geliyor ama hala oldukça yeni. Production'a çıkacak bir pakette sürüm desteğini daha dikkatli düşünür, kendini kanıtlamış bir SQLite paketinin daha güvenli olup olmadığını tartardım. Küçük bir demo reposu içinse hiç npm paketi kurmamak baya keyifli.
+
+Veritabanı oluşturma adımı `data/source` altındaki her CSV dosyasını okuyor, her biri için bir tablo açıyor, temel sütun tiplerini tahmin edip satırları yazıyor ve son olarak birkaç view oluşturuyor:
+
+```text
+daily_weather
+locations
+weather_daily_enriched
+location_weather_summary
+monthly_weather_summary
+condition_summary
+```
+
+Join işlemi `weather_daily_enriched` içinde yapılıyor:
+
+```sql
+SELECT
+  w.location_id,
+  l.city,
+  l.country,
+  w.date,
+  w.weather_code,
+  w.temp_mean_c,
+  w.precipitation_mm
+FROM daily_weather w
+JOIN locations l ON l.location_id = w.location_id
+```
+
+Veri SQLite'a girdikten sonra işin geri kalanı bildiğiniz düz SQL.
+
+## Grafikler aslında sadece SVG dosyaları
+
+Bunun için ayrıca bir grafik kütüphanesi eklemek istemedim. Rapor üreticisinin içinde iki küçük SVG yardımcısı var: biri yatay bar grafikler, diğeri pasta grafikler için.
+
+Bilinçli olarak kısıtlı tuttum. Bu kullanım için kısıtlı olması gayet makul.
+
+Bu raporun hover durumlarına, açıklamalara, filtrelere ya da drill-down özelliklerine ihtiyacı yok. Sadece Markdown ve HTML içinde temiz görünen ve raporla birlikte commit edilebilen birkaç grafiğe ihtiyacı var.
+
+Mesela `monthly_weather_summary` view'undan üretilen aylık yağış grafiği şöyle görünüyor:
+
+<ImageZoom
+  src="/images/blog/2026/markdown-data-notebooks/chart-02-total-precipitation-by-month.svg"
+  alt="Demo hava durumu veri setindeki aylara göre toplam yağışı gösteren bar grafik"
+/>
+
+Arkasındaki SQL de gayet sade:
+
+```sql
+SELECT
+  month AS label,
+  ROUND(SUM(precipitation_mm), 1) AS value
+FROM monthly_weather_summary
+GROUP BY month
+ORDER BY month
+```
+
+En sevdiğim kısım da tam burası. Grafik başka bir dosyada ayrı bir konfigürasyonun içinde saklanmıyor. Doğrudan açıklamanın hemen yanında, rapor şablonunun içinde yaşıyor.
+
+## Çıktı tamamen statik
+
+Generator iki dosya üretiyor:
+
+```text
+reports/weather_report.md
+reports/weather_report.html
+```
+
+Markdown versiyonu repo içinde incelemek için, HTML versiyonu da dışarıda paylaşmak için kullanışlı. Çıktı tamamen statik olduğu için GitHub Pages bunu hiçbir sunucu kodu olmadan yayınlayabiliyor.
+
+Üretilen çıktılara buradan bakabilirsiniz:
+
+- [GitHub üzerinden önizlenen Markdown raporu](https://github.com/mfyz/markdown-data-notebooks/blob/main/reports/weather_report.md)
+- [GitHub Pages üzerinde yayınlanan HTML raporu](https://mfyz.github.io/markdown-data-notebooks/reports/weather_report.html)
+
+Bu sayede tüm akışı anlatmak da baya kolaylaşıyor:
+
+```bash
+npm run seed
+npm run report
+```
+
+Yayınlamak istediğinizde üretilen raporu commit etmeniz yeterli.
+
+## Bu yaklaşım nerede işe yarar?
+
+Ben bu yapıya, tekrar eden ama ölçeği küçük kalan işlerde başvururum.
+
+Haftalık veri dışa aktarımları, açık veri setleri, basit analizler, operasyonel özetler ya da asıl sorunun "ne değişti?" ve "öne çıkan kalıplar neler?" olduğu raporlar için çok uygun. Raporun kendisi de rahatça gözden geçirilebiliyor: şablon Markdown, SQL ortada, üretilen rapor düz dosya ve grafikler de SVG.
+
+Hava durumu dağılımı bunun güzel bir örneği. Gösterişli olmaya çalışmıyor. Veri setinin genel şeklini hızlıca veriyor ki sadece okuyup geçeceğiniz (işletmeyeceğiniz) bir rapor için bu çoğunlukla yeterli oluyor.
+
+<ImageZoom
+  src="/images/blog/2026/markdown-data-notebooks/chart-01-weather-condition-distribution.svg"
+  alt="Demo hava durumu veri setindeki hava durumu gruplarının dağılımını gösteren pasta grafik"
+/>
+
+Tabi bu yapı Jupyter'ın yerini almak için değil. Etkileşimli keşif, istatistiksel notebook'lar, zengin grafikler ya da tam teşekküllü bir veri bilimi akışı gerekiyorsa gidip gerçek aracı kullanmak lazım. Bir dashboard da değil. Canlı filtreleme, kullanıcı hesapları, otomatik yenileme döngüsü ya da bir arayüzün arkasında çalışan artımlı bir sorgu motoru yok.
+
+Markdown içine SQL yazmak da ipin ucunu kaçırırsanız çirkinleşebiliyor. Benim kuralım şu olurdu: şablondaki sorguları okunaklı tut. Eğer SQL artık bir uygulamaya dönüşmeye başladıysa o karmaşıklığı view'lara ya da script'lere taşı. Aynı durum CSV parse etme işi için de geçerli. Bu repo normal tırnaklı CSV'leri hallediyor ama girdi formatı zorlaşmaya başlarsa düzgün bir CSV kütüphanesine geçmek gerekir.
+
+Bu kalıbı sevmemin sebebi teknik olarak çok etkileyici olması değil, tam tersi. Script'leri okuyabiliyorum, CSV'lere bakabiliyorum, SQL'i elimle çalıştırabiliyorum ve arka planda hiçbir şeyi ayakta tutmadan üretilen Markdown ya da HTML raporunu açıp inceleyebiliyorum.
+
+Bunu muhtemelen ileride CSV ağırlıklı yazılar için ufak bir başlangıç şablonu olarak elimde tutarım. Güzel bir orta noktada duruyor: bir e-tablodan daha tekrar edilebilir, bir notebook ortamından çok daha hafif ve her şeyiyle Git'te yaşayabilecek kadar sade.
