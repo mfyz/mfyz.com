@@ -1,0 +1,120 @@
+---
+title: "Pico'dan Sonra Oat CSS"
+description: "Pico CSS temiz semantik sayfalar için hala çok iyi, ama arayüzler uygulama gibi davranmaya başlayınca Oat CSS daha mantıklı bir adım haline geldi."
+date: 2026-05-05
+slug: "picodan-sonra-oat-css"
+tags: ["css", "frontend", "web-geliştirme", "oat-css", "pico-css"]
+lang: "tr"
+social_post: >-
+  Pico CSS'i hala seviyorum. Ama bir sayfa artık uygulama gibi davranmaya
+  başladığında Oat CSS çok mantıklı bir sonraki adım: semantik HTML, ufak boyut
+  ve kutudan hazır daha fazla UI bileşeni.
+---
+
+CSS konusunda şimdiye kadar birkaç farklı evreden geçtim.
+
+İlk başta klasik dönem vardı: dev framework'ler, fazlasıyla varsayılan stil ve aslında hiç istemediğim bir sürü görsel yük. Sonra utility-class dönemi geldi. Bu yaklaşım bir problemi çözdü ama yenisini yarattı. Framework'ün dayattığı kararlarla kavga etmeyi bırakıyorsunuz ama bu sefer de HTML'iniz sıkıştırılmış bir CSS dosyasına benzemeye başlıyor.
+
+[Pico CSS](https://picocss.com/) hakkında [daha önce yazdığımda](/pico-css-gercekten-keyif-aldigim-anti-tailwind-framework/) onu sevmemin büyük sebeplerinden biri buydu. Resmen akıl sağlığına dönüş gibi hissettirmişti. Semantik HTML yaz, tek bir CSS dosyası ekle, sayfa zaten düzgün görünsün. Build adımı yok, class çorbası yok, basitmiş gibi davranan dev bir bileşen sistemi yok.
+
+Pico'nun bu konuda hala çok iyi olduğunu düşünüyorum.
+
+Eğer bir içerik sayfası, dokümantasyon sitesi, landing page ya da ufak bir iç araç yapıyorsanız Pico baya mantıklı. Ayağınıza dolanmıyor, ki bu başlı başına önemli bir özellik.
+
+Ama zamanla ihtiyaçlar değişiyor.
+
+Bir noktada arayüz "birkaç formu olan şık bir sayfa" olmaktan çıkıp daha çok bir ürün gibi davranmaya başlıyor. Sekmeler (tabs), açılır menüler (dropdowns), diyalog kutuları, toast bildirimleri ve gruplanmış kontroller gerekiyor. İnternetten bulup yapıştırılmış beş farklı kod parçasından ziyade, arayüzün doğal parçası gibi hissettiren etkileşim desenleri aramaya başlıyorsunuz.
+
+[Oat CSS](https://oat.ink/) tam bu noktada benim için daha mantıklı hale geldi.
+
+## Oat tam olarak ne?
+
+Oat da semantik bir CSS framework'ü, ama UI kit tarafına biraz daha fazla yaklaşıyor.
+
+Temiz HTML tarafını yine koruyorsunuz, ki benim en çok önemsediğim kısım bu. Ama Oat bunun yanında kutudan hazır daha fazla arayüz bileşeni (UI primitive) veriyor. Dev bir frontend ekosistemine dönüşmeye çalışmıyor, hala ufak ve hafif. Sadece proje biraz daha uygulama formuna girdiğinde karşınıza çıkan alanın daha fazlasını kapsıyor.
+
+Bu fark pratikte baya hissediliyor.
+
+Pico'da temel kazanç genelde "HTML'im zaten güzel görünüyor" noktasında kalıyor.
+
+Oat'ta ise kazanç şuna dönüşüyor: "HTML'im hala temiz ve daha ağır bir stack'e erken geçmeden düzgün bir arayüz kuracak kadar hazır UI bileşenim var."
+
+## Bende neden oturdu?
+
+Projelerimden birinde ufak bir UI kit çıkarıyordum ve dönüp dolaşıp aynı soruya tosluyordum: bunların ne kadarını gerçekten kendim sıfırdan yazmak istiyorum?
+
+Sadece renklerden ve boşluklardan bahsetmiyorum, o kısım zaten keyifli. Sekmeler, açılır menüler, toast bildirimleri, diyaloglar, input grupları, buton grupları ve bir arayüzü bütünlüklü hissettiren o küçük etkileşim detaylarının tekrar eden tesisat işinden bahsediyorum.
+
+Bunların hepsini minimal bir CSS dosyasının üzerine kendiniz de kurabilirsiniz, tabii ki mümkün.
+
+Ama o "basit" kurulumların sessiz sedasız özel bir tasarım sistemine, etrafa saçılmış yardımcı class'lara ve sağdan soldan kopyalanmış etkileşim yardımcılarına dönüşmesi de tam böyle başlıyor. O noktada artık minimal kalmış olmuyorsunuz; sadece daha dağınık bir şekilde kendi framework'ünüzü baştan yazıyorsunuz.
+
+Oat bu açıdan çok daha iyi bir denge sundu.
+
+Sevdiğim semantik temeli verirken, bir yandan da temel arayüz mekaniklerini yeniden icat etmeye enerji harcamadan ürünün görsel kimliğine odaklanabileceğim kadar hazır UI parçası sağladı.
+
+Bana en cazip gelen yanı bu. Tüm tasarım kararlarının yerini alıyor değil, öyle bir iddiası da yok. Ama sizi işe yarar bir başlangıç çizgisine çok daha hızlı getiriyor.
+
+## Pico bu geçişi kolaylaştırıyor
+
+Bu yolda hoşuma giden şeylerden biri de Pico'nun sizi köşeye sıkıştırmaması.
+
+Pico semantik ve class açısından sade olduğu için HTML'iniz genelde Pico'ya özel class isimlerine sıkı sıkıya bağlanmıyor. Çoğunlukla zaten yazacağınız düz HTML'i yazıyorsunuz. Butonlar buton, formlar form, makaleler makale olarak kalıyor.
+
+Dolayısıyla Pico'dan Oat'a geçmek, utility ağırlıklı bir yapıdan çıkmaya kıyasla çok daha rahat oluyor.
+
+Her etiketin içinden tek tek stil kararlarını sökmekle uğraşmıyorsunuz. Büyük ölçüde aynı temiz işaretlemeyi koruyup üzerine daha zengin arayüz davranışları ekliyorsunuz.
+
+Bunu Pico'dan vazgeçmek gibi görmememin bir sebebi de bu. Pico aynı yönde atılmış çok iyi bir adım. Oat sadece arayüz daha uygulama benzeri bileşenler istemeye başladığında size daha fazla hareket alanı açıyor.
+
+## Pico ile kısa bir karşılaştırma
+
+Bunu bir kazanan-kaybeden yarışı gibi görmüyorum.
+
+Pico ve Oat ruh olarak birbirine çok yakın, ama birebir aynı problemi çözmüyorlar.
+
+Pico şu hedeflerde daha iyi oturuyor:
+
+- temiz semantik HTML
+- çok az kurulum
+- içerik odaklı sayfalar
+- formlar, makaleler, dokümantasyonlar ve basit yerleşimler
+
+Oat ise ihtiyaçlar şu tarafa kaydığında öne çıkıyor:
+
+- semantik HTML ama daha fazla arayüz bileşeni
+- küçük uygulama kabukları (app shell)
+- daha zengin kontroller
+- büyük bir framework'e bağlanmadan hafif etkileşim desenleri
+
+Yani bu durum taraf değiştirmekten ziyade, inşa ettiğim şeyin şeklinin değişmesiyle ilgili.
+
+## Boyut hala önemli ama tek kriter değil
+
+Bu iki framework'ü ilginç kılan noktalardan biri de ikisinin de ufak kalması.
+
+Yayınlanan güncel boyut rakamları Oat'ı özellikle cazip gösteriyor:
+
+- Oat CSS `0.6.1`: yaklaşık `32.6 KB` ham, `6.9 KB` gzip
+- Oat JS `0.6.1`: yaklaşık `6.1 KB` ham, `2.4 KB` gzip
+- Pico CSS `2.1.1`: yaklaşık `83.3 KB` ham, `11.6 KB` gzip
+
+Sadece bu sayılara bakarak ikisi arasında seçim yapmazdım.
+
+Asıl güçlü argüman, Oat'ın şişmeden daha fazla işe yarar alan sunması. Boyut avantajı bunu sadece biraz daha tatlı hale getiriyor.
+
+## Şu an nerede duruyorum?
+
+Pico'yu hala seviyorum. Daha önceki yazımın haksız olduğunu da düşünmüyorum.
+
+Sadece Pico, arayüz büyük ölçüde sayfa gibi kalabildiğinde en iyi halini veriyor.
+
+Arayüz daha çok bir ürün gibi davranmaya başladığında, ama siz hala semantik HTML yaklaşımını koruyup ağır frontend yükünden kaçınmak istediğinizde Oat çok daha ilginç bir seçenek oluyor.
+
+Benim kafamda oturduğu yer tam olarak bu aralık.
+
+Bugün yeni bir proje için seçim yapacak olsam önce projenin şekline bakarım.
+
+Hızlıca temiz, içerik odaklı bir arayüz istiyorsam Pico hala çok sağlam bir cevap.
+
+Aynı hafif zihniyeti koruyup, uygulama desenlerine doğru büyüyebileceğim daha fazla hazır bileşen istiyorsam elim Oat'a gider.
