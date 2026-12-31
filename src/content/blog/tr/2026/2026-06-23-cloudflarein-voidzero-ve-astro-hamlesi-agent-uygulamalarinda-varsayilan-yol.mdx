@@ -1,0 +1,106 @@
+---
+title: "Cloudflare'in VoidZero ve Astro Hamlesi: Agent Uygulamalarında Varsayılan Yol"
+description: "Cloudflare'in Astro ve VoidZero'yu bünyesine katması sadece bir frontend araç hikayesi değil. Agent'ların yazdığı koddan canlı uygulamaya giden yolu sahiplenme hamlesi."
+date: 2026-06-23
+slug: "cloudflarein-voidzero-ve-astro-hamlesi-agent-uygulamalarinda-varsayilan-yol"
+tags: ["cloudflare", "astro", "vite", "agents", "developer-tools"]
+lang: "tr"
+social_post: |
+  Cloudflare'in Astro ve VoidZero'yu bünyesine katması sadece bir frontend araç hikayesi değil. Agent'ların yazdığı koddan canlı uygulamaya giden varsayılan yolu sahiplenme hamlesi.
+---
+
+Cloudflare'in satın almalarla frontend'e bu kadar yaklaşması, uygulamaları insanların deploy ettiğini düşünmeyi bıraktığınız anda çok daha mantıklı görünmeye başlıyor.
+
+Bir agent artık dakikalar içinde çalışan bir Vite uygulaması üretebiliyor. Bazen biraz ham oluyor, bazen birkaç tur düzeltme istiyor ama "bana şöyle bir şey yap" kısmı resmen çok ucuzladı. Can sıkan kısım ise o şey lokalde çalıştıktan sonra başlıyor.
+
+Veritabanı nereden gelecek? Auth nasıl bağlanacak? Kuyruğu, bucket'ı, key-value store'u, durable object'i, environment variable'ları, domain'i, worker'ı, deploy hedefini ve preview URL'ini kim kuracak?
+
+Bu kısım hala tuhaf derecede manuel hissettiriyor.
+
+Cloudflare'in son hamleleri de bu yüzden ilginç. [Astro, Ocak 2026'da Cloudflare'e katıldı](https://blog.cloudflare.com/astro-joins-cloudflare/). [VoidZero ise Haziran 2026'da Cloudflare'e katıldı](https://blog.cloudflare.com/voidzero-joins-cloudflare/). VoidZero, Evan You'nun Vite ekosistemi etrafındaki şirketi: Vite, Vitest, Rolldown, Oxc ve Vite+.
+
+Konuya tembelce bakarsanız "Cloudflare, Vercel ile kapışmak için Vite'ı aldı" deyip geçebilirsiniz. Theo'nun [bu konudaki videosunda](https://www.youtube.com/watch?v=n2YtM-MecZk) da biraz o hava var ve açıkçası bu karşılaştırma işe yarıyor. Ama bence asıl ilginç olan yorum biraz daha farklı.
+
+Cloudflare, koddan canlı uygulamaya giden varsayılan yolu satın almaya çalışıyor.
+
+## Darboğaz artık deployment
+
+Theo videoda aklımda kalan bir şey söyledi: deployment daha kötü hale gelmedi, sadece kod yazmak çok hızlandı.
+
+AI öncesinde bir yan projeyi yapmak 40 ila 100 saat sürüyordu. Sonunda deployment için iki üç saat harcamak biraz sıkıcıydı ama katlanılabilirdi. İşin sonundaki ufak bir vergi gibiydi.
+
+Şimdi bir agent 30 dakikada çalışan bir uygulamayı ayağa kaldırabiliyor. Aynı deployment yükü bir anda baya saçma hissettirmeye başlıyor.
+
+Kod yazmak 10 kat hızlanıp deployment aynı hızda kaldığında, asıl ürün problemi deployment oluyor.
+
+Bunu bizzat yaşıyorum. Lokalde yazması hiç zor olmayan bir sürü küçük araç yaptım. Asıl zor kısım onu kalıcı ve düzgün çalışan ufak bir production uygulamasına çevirmekti: depolama, erişim anahtarları, arka plan işleri, routing, monitoring ve varlığını bile unuttuğum o platforma özel rastgele konfigürasyon dosyası.
+
+Cloudflare'i teoride sevmemin sebebi de bu. Küçük araçlar için Workers, D1, R2, Access ve yığının geri kalanını baya kullandım. Daha önce [Cloudflare Workers ve D1 ile URL kısaltıcı yapımını](/build-a-url-shortener-with-cloudflare-workers/) yazmıştım ve en sevdiğim taraf çok basitti: sunucu yok, container yok, devasa bir production kurulumu yok. TypeScript giriyor, küresel ölçekte çalışan servis çıkıyor.
+
+Ama "Cloudflare'in bu yapı taşları var" ile "her uygulama için bariz varsayılan seçenek bu" arasında bir boşluk duruyor.
+
+O boşluk da developer experience.
+
+## Parçalar Cloudflare'deydi, yol Vercel'deydi
+
+Cloudflare geleceğin uygulama yığınındaki parçaların çoğuna zaten sahipti: Workers, D1, R2, KV, Durable Objects, Queues, Workflows, Images, Access, Zero Trust, Workers AI, Agents, Sandboxes, browser rendering, CDN ve güvenlik kontrolleri.
+
+Agent tarafından yazılan bir uygulama için bu yüzey alanı baya cazip. Agent bir EC2 makinesi ayağa kaldırmak istemiyor. Beş farklı panelde tıklayıp sağa sola secret yapıştırarak IAM politikasının doğru olmasını ummak istemiyor. Doğrudan koddan çağırabileceği yapı taşları istiyor.
+
+Cloudflare'de bu yapı taşları var.
+
+Problem şu: bunları kullanmak çoğu zaman önce Cloudflare öğrenip sonra uygulamanızı yazmak gibi hissettiriyordu. Wrangler konfigürasyonu. Binding'ler. Runtime farkları. Node uyumluluğu köşe durumları. Adı değişen ürünler. Bazen aynı şeyin beş farklı neslini tek sayfada anlatan dokümanlar.
+
+Vercel'in elinde ise tam tersi bir avantaj vardı. Next.js uygulamasını oluştur, GitHub'a push et, Vercel'de içeri aktar, deploy et. Çoğu zaman işe yarar bir şeyi canlıya almak için Vercel hakkında çok fazla şey bilmeniz gerekmiyordu.
+
+Vercel, framework'ü altyapı gibi hissettirdi. Cloudflare ise şimdi altyapıyı framework gibi hissettirmeye çalışıyor.
+
+Astro ve VoidZero'nun onlara verdiği şey tam olarak bu.
+
+## VoidZero resmin neresinde ve neden büyük olay?
+
+Vite artık sadece hızlı bir dev server değil. Modern web uygulamalarının build, test, dev ve runtime varsayımlarını ifade ettiği ana zemine dönüşüyor.
+
+Bu, agent'lar için devasa bir temas yüzeyi.
+
+Agent'ların hızlı build'lere ihtiyacı var çünkü sürekli build alıyorlar. Hızlı testlere ihtiyaçları var çünkü başarısız olan test bir sonraki prompt'a dönüşüyor. Sıkıcı ve öngörülebilir standartlara ihtiyaçları var çünkü her sıra dışı kurulum işin raydan çıkması için yeni bir fırsat demek.
+
+VoidZero yanında Vite, Vitest, Rolldown, Oxc ve Vite+'ı getiriyor. Cloudflare'in kendi duyurusuna göre Vite haftalık yaklaşık 129 milyon indirmeye, `@cloudflare/vite-plugin` ise haftalık neredeyse 14 milyon indirmeye ulaşmış durumda.
+
+Bu, ekosisteme açılan bir yan kapı değil. Resmen ana giriş kapısı.
+
+Theo bunu bir spektrum gibi çerçevelemişti: bir uçta frontend framework'leri ve bundler'lar, diğer uçta CDN, compute, storage ve veritabanları var. Vercel, React ve Next.js'ten başlayıp compute tarafına ilerledi. Cloudflare ise CDN ve compute'tan başlayıp storage ve veritabanlarına yürüdü.
+
+Şimdi Cloudflare sola doğru hareket ediyor.
+
+Astro ona uygulama katmanında iyi bir tasarım zevki veriyor. VoidZero ise agent'ların halihazırda sevdiği araç zincirini getiriyor. Arkadaki runtime zaten Cloudflare'in elinde.
+
+Bu kombinasyon yüzünden mesele "Cloudflare bir bundler şirketi aldı"nın çok ötesinde duruyor.
+
+## Benim bakışım
+
+Vite ve Astro'yu hala gönül rahatlığıyla kullanırım. Zaten bu blogu Astro ile çalıştırıyorum.
+
+Küçük ve orta ölçekli, agent ile yazılmış uygulamalar için Cloudflare'i bir yıl öncesine kıyasla çok daha güçlü bir varsayılan olarak görürüm; özellikle uygulama Workers, D1, R2, Durable Objects, Queues, Workflows ya da Cloudflare'in güvenlik katmanından gerçekten fayda sağlıyorsa.
+
+Ama ana uygulama mantığını taşınabilir tutmaya özen gösteririm.
+
+Cloudflare ve VoidZero şu an doğru şeyleri söylüyor. Vite, Vitest, Rolldown, Oxc ve Vite+'ın açık kaynak, vendor-agnostic ve topluluk odaklı kalacağı vurgulanıyor. Cloudflare ayrıca Vite ekosistemi için 1 milyon dolarlık bir fon sözü verdi; şirket dışındaki maintainer'lar da bundan pay alabilirse gerçekten güzel bir hamle.
+
+Bu hoşuma gidiyor. Ama "her yerde çalışır" ile "en iyi Cloudflare'de çalışır" aynı söz değil.
+
+Theo'nun eleştirisi de tam burada haklı. Bir Next.js uygulaması çoğu zaman sadece bir Next.js uygulamasıdır. Cloudflare uygulamaları ise pratikte sık sık Cloudflare'e özgü daha fazla dosya, komut ve zihinsel model gerektiriyor.
+
+Dolayısıyla Cloudflare'e özel yapı taşlarını size gerçekten belirgin bir şey kazandırdığında kullanın. Her tasarım kararının kazara Cloudflare şekline bürünmesine izin vermeyin.
+
+Şu an asıl izlediğim yer CLI ve lokal geliştirme hikayesi. `cf dev` komutunun `vite dev`in üst kümesi gibi hissettirdiği, `cf build`in Vite projelerini doğal olarak anladığı ve `cf deploy`un uygulamayı doğrudan koddan ayağa kaldırdığı bir gelecek, bugünkü Wrangler ağırlıklı yoldan baya farklı bir Cloudflare deneyimi olur.
+
+Asıl kırılma noktası o olur.
+
+Cloudflare, butonların ve formların sahibi olmak istediği için frontend'i yutmuyor. Agent tarafından yazılan yazılımlarda kazanan platform, agent'ın kodun içinde en uzun süre kalabildiği platform olacağı için bu hamleyi yapıyor.
+
+Hızlı dev server. Hızlı testler. Net hata mesajları. Lokal ve production uyumu. Kod içinden erişilebilen platform yapı taşları. Panel arkeolojisi yapmadan deploy.
+
+Cloudflare'de runtime'ın büyük kısmı zaten vardı. Astro ve VoidZero ona bu runtime'a giden yolu sahiplenmek için çok daha güçlü bir şans veriyor.
+
+Bu hamleyi önemli yapan da tam olarak bu.
