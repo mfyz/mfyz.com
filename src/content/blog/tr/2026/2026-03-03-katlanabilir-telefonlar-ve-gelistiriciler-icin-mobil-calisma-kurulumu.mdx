@@ -1,0 +1,90 @@
+---
+title: "Katlanabilir Telefonlar ve Geliştiriciler İçin Mobil Çalışma Kurulumu"
+description: "Yılların Apple fanboy'u olarak önce Galaxy Fold'a, sonra Pixel Fold 9'a geçtim. Katlanabilir ekran, Termux ve VPS ile telefon gerçek bir geliştirme ortamına dönüştü."
+date: 2026-03-03
+slug: "katlanabilir-telefonlar-ve-gelistiriciler-icin-mobil-calisma-kurulumu"
+tags: ["android", "mobil", "verimlilik", "geliştirici-araçları", "donanım"]
+lang: "tr"
+social_post: |
+  Yılların Apple fanboy'u olarak katlanabilir Android'e geçtim. Uygulamalar için değil, terminal için.
+
+  Geniş ekranda Termux, SSH ve Claude Code telefonumu gerçek bir geliştirme ortamına çevirdi. Tüm kurulumu anlattım.
+---
+
+import ImageZoom from "@components/ImageZoom.astro";
+
+Yılların kemikleşmiş Apple fanboy'u olarak Galaxy Fold'a geçtim. Sonra bir kez daha değiştirip Pixel Fold 9 aldım. Açıkçası kalıcı gibiyim, bu noktadan sonra iOS'a dönmek için neredeyse hiçbir sebebim kalmadı.
+
+Bir süre önce [iPhone üzerinden SSH ile Claude Code çalıştırmayı](/vibe-anywhere-claude-code-on-the-go-from-my-phone/) yazmıştım. O kurulum iş görüyordu. Ama bana daha geniş bir ekran ihtiyacı doğurdu ve hiç beklemediğim bir yola girmeme sebep oldu.
+
+## Neden Katlanabilir Telefon?
+
+Daha büyük telefon ekranı istememin sebebini muhtemelen tahmin edemezsiniz: **Claude Code**. iPhone'da Terminus ile uzak bir VPS sunucusuna bağlanıp yolda Claude Code kullanıyordum zaten. Fakat 3,5 inç genişliğinde bir ekranda terminal kullanmak baya sıkışık. İdare ediyor ama sürekli göz kısarak ekranı kaydırıp duruyorsunuz.
+
+Katlanabilir ekran bunu tamamen değiştirdi. Neredeyse tüm TUI uygulamaları bu form faktöründe doğal ve rahat hissettiriyor. "Teknik olarak yapabiliyorum" aşamasından "bunu yapmaktan keyif alıyorum" aşamasına geçtim.
+
+Aslında Android ekosistemi için değil, daha çok büyük ekran için geçtim. Apple'ın katlanabilir telefonu olsaydı belki kalırdım. Ama yok ve günün sonunda Android'in açık yapısı daha büyük kazanç oldu.
+
+## Katlanabilir Ekran Nelerde Gerçekten İyi?
+
+Terminal kullanımı dışında beni şaşırtan birkaç şey daha oldu.
+
+**Web'de gezinmek** çok rahat. Sıkışık mobil tasarımlar yerine sitelerin masaüstüne yakın versiyonlarını görüyorsunuz. Küçük bir tablet tarayıcısı gibi. Telefondan dokümantasyon okuyan veya GitHub'da gezen biriyseniz sadece bunun için bile değer.
+
+**Not tutmak** en iyi kullanım alanı çıktı. Yapay zeka ajanlarımla sürekli markdown dosyaları üzerinde ortak çalıştığımız için tamamen Obsidian'a geçtim ve bu akışa tam oturuyor. Geliştiriciyseniz eklentilerle uzatılabiliyor, baya kurcalanabilir bir araç. Geniş katlanabilir ekranda yolda yazı yazmak ve not düzenlemek sonunda konforlu hale geldi.
+
+**Multitasking** var, ekranı bölüp iki uygulamayı yan yana açabiliyorsunuz. Ama açıkçası kullanmayı sürekli unutuyorum, o yüzden bu konuda pek bir şey söyleyemeyeceğim.
+
+**Medya tüketimi** çoğu insanın katlanabilir telefon alma sebebi. Daha büyük YouTube, daha büyük fotoğraflar. Arada internette gezinmek dışında ikisini de pek yapmıyorum. Benim kullanım senaryom hiç değil.
+
+**iPad'in yerini tamamen alması** beni en çok şaşırtan kısım oldu. Günlük okuma, internette gezinme ve hafif not alma işleri için kullandığım bir iPad'im vardı. Katlanabilir telefona geçtikten birkaç hafta sonra iPad'e hiç elimi sürmediğimi fark ettim. Açık ekran iPad'de yaptığım her şeyi karşılıyor ve her an cebimde. Şarj edilecek, senkronize edilecek ve taşınacak bir cihaz eksildi.
+
+## Termux: Telefonda Gerçek Bir Terminal
+
+Android ekosistemini araştırırken [Android Virtualization Framework](https://source.android.com/docs/core/virtualization) (AVF) beni baya heyecanlandırdı. Temelde telefonda konteyner çalıştırmak gibi, cebinizde Docker misali. Ama Galaxy Fold'un işlemcisi AVF desteklemiyordu, bu biraz hayal kırıklığı oldu. Buna aşağıda tekrar değineceğim.
+
+Dolayısıyla Termux'a yöneldim. Yıllar önce bir Pixel cihazda merak amaçlı kurcalamıştım ama günlük iş aracı olarak hiç kullanmamıştım.
+
+Bu sefer gerçekten şaşırdım. Duvara çarptığım yer çok az oldu. Ana çalışma ortamım Node.js ve arada hata veren birkaç paket dışında çoğu projede kullandığım her şeyi çalıştırabiliyorum. Next.js uygulamaları, Astro projeleri ve güvendiğim Linux paketlerinin çoğu sorunsuz kalkıyor. Dotfiles tarafında ufak birkaç ayar gerekti ama çözemediğim bir şey çıkmadı.
+
+Tüm geliştirme akışımı telefona taşıdım: VPS'e SSH ile bağlan, Claude Code oturumu aç, Obsidian'da dosya düzenle, git'e push at. Hepsi telefondan. Katlanabilir ekran boyutu bunu sadece "teknik olarak mümkün" olmaktan çıkarıp gerçekten kullanılabilir kılıyor.
+
+Galaxy tarafında deneyim biraz bölünmüştü. Lokal işler için Termux, uzak sunuculara SSH için Terminus kullanıyordum. İki ayrı uygulama, iki farklı arayüz alışkanlığı, iki farklı klavye davranışı. İş görüyordu ama her zaman biraz parçalı hissettiriyordu.
+
+Pixel'e geçince (detayları aşağıda) AVF bana pil tüketimi neredeyse yok denecek kadar az, düzgün bir lokal Debian VM verdi. Artık her şey için sadece Terminus kullanıyorum. Lokal VM'e de SSH, uzak sunuculara da SSH, hepsi tek uygulama içinde. Tüm terminal deneyimi tutarlı hale geldi ve ne kadar temiz çalıştığından baya memnunum.
+
+<ImageZoom
+  src="/images/blog/2026/pixel-fold-claude-code-terminus.jpg"
+  alt="Stand üzerinde açık duran Pixel Fold 9 ekranında Terminus içinde çalışan Claude Code"
+  border={true}
+/>
+
+## Samsung Dex
+
+Samsung Dex gerçekten merak uyandıran bir özellik. Telefonu bir monitöre bağlayıp büyük ekranda bir Google Sheet, yanına da bir tarayıcı penceresi açtım. Çalışıyor, bildiğiniz masaüstüne yakın bir deneyim sunuyor.
+
+Bir süre önce [7 aylık sadece iPad Pro ile çalışma deneyi](/ipad-pro-raspberry-pi-portable-development-environment-on-mobile/) yapmıştım ve fena geçmemişti. O zamandan beri araçlar çok gelişti. Aynı deneyi bugün tekrarlasam kesinlikle daha uzun süre dayanırdım.
+
+## Bir Geçiş Daha: Galaxy Fold'dan Pixel Fold 9'a
+
+Galaxy Fold ile birkaç ay geçirdikten sonra bir kez daha değiştirdim ve Pixel Fold 9'a geçtim.
+
+Üç sebebim vardı.
+
+Birincisi, Android Virtualization Framework. Pixel'in daha yeni işlemcisi AVF'yi destekliyor ve telefonda gerçek Linux sanal makineleri çalıştırmayı denemek istiyordum. Cebimde 20 tane konteyner uygulama koşturacak değilim tabi ki. Ama sandbox ve izole çalışma ortamları için konteyner kullanabilmek bir geliştirici olarak çok cazip geliyor.
+
+İkincisi, Google ekosistemine yaklaşmak istedim. Samsung'un ek katmanı olmadan saf (stock) Android kullanmak. Samsung'un yazılımı fena değil ama sürekli bir şeyleri kapatıp devre dışı bırakırken buluyordum kendimi. Samsung uygulamalarını gizle, Samsung hesabı ekranlarını atla. Pixel'e geçmek gereksiz bir yükü sırtımdan atmak gibi hissettirdi.
+
+Üçüncüsü, form faktörü. Pixel Fold 9'un kapalı ekranı daha geniş. Elinizde normal iPhone boyutunda bir telefon gibi duruyor, sadece biraz daha kalın ama ihtiyacınız olduğunda büyük ekran elinizin altında. Galaxy'de kapalı ekran bana çoğu zaman fazla dar geliyordu. Mesaj yazmak veya e-postaya bakmak gibi basit işlerde bile ekranı açmak istiyordum. Pixel'in kapalı ekranı tek başına gayet yeterli. Sadece gerçekten ek alana ihtiyacınız olduğunda açıyorsunuz.
+
+Yaklaşık bir hafta kullandıktan sonra beklemediğim bir şey fark ettim. Pixel'in kullanıcı deneyimi iOS'a çok benziyor. Animasyonlar, hareketler, sistem içinde gezinme hissi. Kendimi tanıdık bir konfor alanında buldum, neredeyse Apple hissine yakın. Yıllarca iPhone kullandıktan sonra bu geçiş sarsıcı olmak yerine gayet doğal geldi.
+
+Stock Android aynı zamanda daha sade. Daha az kalabalık, çift duran uygulamalar yok, Samsung hesabı bildirimleri yok. İşletim sistemi ayağınıza dolanmadan telefonunuzu kullanmanıza izin veriyor.
+
+## Muhtemelen Neden Apple'a Dönmeyeceğim
+
+Asıl sebep Terminus ve Android'in özgürlüğü. iOS tarafında Apple cihazınızda ne yapmanıza izin veriyorsa onunla sınırlısınız. Android'de Node.js çalıştıran bir terminal emülatörü mü istiyorum, indirip kuruyorum. Bir sunucuya SSH yapıp tam teşekküllü geliştirme oturumu mu açacağım, önümde hiçbir engel yok.
+
+Apple güzel cihazlar yapıyor. Bazı açılardan donanımlarının hala daha iyi olduğunu düşünüyorum. Ama cebine sığan, yolda gerçekten çalışılabilir bir geliştirme istasyonu arayan bir geliştirici için Terminus ve VPS ile desteklenmiş katlanabilir bir Android telefonu geçmek zor. Büyük ekran, gerçek terminal erişimi ve yolunuzdan çekilen bir işletim sistemi. iOS bunu şu an sunamıyor.
+
+Pixel Fold 9 özelinde hem stock Android deneyimini hem de Apple'dan alışık olduğum tanıdık günlük kullanımı bir arada buldum. İki dünyanın en iyi tarafı birleşmiş gibi.
